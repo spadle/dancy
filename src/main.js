@@ -24,7 +24,7 @@ const STYLE_LABELS = {
   sway: 'Sway (classical/chill)',
   robot: 'Robot',
 };
-const CHARACTERS = ['dancy', 'kiwi', 'momo', 'dex', 'bolt', 'mochi', 'moku', 'susu', 'yuna', 'ara'];
+const CHARACTERS = ['dancy', 'kiwi', 'momo', 'dex', 'bolt', 'mochi', 'moku', 'susu', 'yuna', 'ara', 'hana', 'jina'];
 const CHARACTER_LABELS = {
   dancy: 'Dancy (orange blob)',
   kiwi: 'Kiwi (green blob)',
@@ -36,6 +36,8 @@ const CHARACTER_LABELS = {
   susu: 'Susu (soot sprite)',
   yuna: 'Yuna (woman, long hair)',
   ara: 'Ara (woman, ponytail)',
+  hana: 'Hana (photo, office)',
+  jina: 'Jina (photo, casual)',
 };
 const PROP_TYPES = ['plant', 'lamp', 'ball', 'boombox', 'cookies', 'bench', 'hoop', 'bball', 'bball2'];
 // basketballs belong to the hoop and are hidden from the Stuff menu

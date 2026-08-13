@@ -8,13 +8,13 @@ and dances to it.
 
 ## What it does
 
-- **Ten characters** to pick from in the menu: Dancy and Kiwi (blobs), Momo
+- **Twelve characters** to pick from in the menu: Dancy and Kiwi (blobs), Momo
   and Dex (chibi humans), Bolt (robot), Mochi (cat), two Ghibli-inspired
   spirits — Moku (a leaf-hatted forest spirit) and Susu (a fluffy soot sprite) —
-  plus grown-up women Yuna and Ara. Heads tilt and upper bodies bend
+  plus grown-up women Yuna and Ara, and photo-real Hana and Jina. Heads tilt and upper bodies bend
   independently of the body, so characters move in parts instead of like a
   sticker. All share the same dance and behavior engine; the tray icon follows
-  your pick. (Photo-real characters via image generation are planned next.)
+  your pick. Hana and Jina are assembled from generated photographic body-part sprites.
 - **Basketball!** Summon a hoop from the Stuff menu — it comes with two balls.
   Dancy shoots hoops on its own (grabs a ball, dribbles over, jumps, shoots —
   makes are random), and you can play too: drag Dancy over a ball to pick it
