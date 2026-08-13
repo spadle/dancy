@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "A tiny desktop buddy that lives on your screen and dances to whatever you're playing.",
   "main": "src/main.js",
-  "author": "spadle",
+  "author": "dancy-labs",
   "license": "MIT",
   "scripts": {
     "start": "electron .",
@@ -15,7 +15,7 @@
     "electron-builder": "^26.15.3"
   },
   "build": {
-    "appId": "com.spadle.dancy",
+    "appId": "com.dancylabs.dancy",
     "productName": "Dancy",
     "files": [
       "src/**/*",
