@@ -8,11 +8,25 @@ and dances to it.
 
 ## What it does
 
-- **Eight characters** to pick from in the menu: Dancy and Kiwi (blobs), Momo
-  and Dex (human-shaped), Bolt (robot), Mochi (cat), plus two Ghibli-inspired
-  spirits — Moku (a leaf-hatted forest spirit) and Susu (a fluffy soot sprite
-  with a sprout). All share the same dance and behavior engine; the tray icon
-  follows your pick.
+- **Ten characters** to pick from in the menu: Dancy and Kiwi (blobs), Momo
+  and Dex (chibi humans), Bolt (robot), Mochi (cat), two Ghibli-inspired
+  spirits — Moku (a leaf-hatted forest spirit) and Susu (a fluffy soot sprite) —
+  plus grown-up women Yuna and Ara. Heads tilt and upper bodies bend
+  independently of the body, so characters move in parts instead of like a
+  sticker. All share the same dance and behavior engine; the tray icon follows
+  your pick. (Photo-real characters via image generation are planned next.)
+- **Basketball!** Summon a hoop from the Stuff menu — it comes with two balls.
+  Dancy shoots hoops on its own (grabs a ball, dribbles over, jumps, shoots —
+  makes are random), and you can play too: drag Dancy over a ball to pick it
+  up, then fling Dancy at the hoop. Get the angle right and the ball drops
+  through the net, the backboard flashes **GOAL!**, and a fanfare plays.
+- **A big pool of random actions, picked to fit the moment**: reading on the
+  park bench, chasing a stray cat that trots across your screen, sitting on
+  the ground watching the sky, turning its back to you (with a sneaky glance
+  over the shoulder), lying down for a roll-around, scrolling a tiny phone,
+  morning jumping jacks, humming, dusting itself off, wiping its brow after a
+  dance, and admiring the plant once it blooms. Morning favors exercise;
+  late night favors lying down and dozing.
 - **Made to grab your attention.** Dancy watches your cursor and its eyes follow
   it around the screen — and sometimes it gets up and physically follows the
   mouse, trotting after it. Click it for a surprised/giggly/wavy reaction, rub

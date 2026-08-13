@@ -14,6 +14,38 @@ const GENRE_TO_STYLE = {
 };
 
 let settings = { source: 'system', style: 'auto', size: 'nail', character: 'dancy' };
+
+// solo idle activities: a big pool, weighted by time of day
+const LOCAL_ACTS = [
+  { type: 'read', min: 22, max: 37, w: 2 },
+  { type: 'juggle', min: 9, max: 16, w: 1.5 },
+  { type: 'floorsit', min: 15, max: 30, w: 2 },
+  { type: 'turnaround', min: 8, max: 14, w: 1.5 },
+  { type: 'lieDown', min: 12, max: 22, w: 1.5, night: 2.5 },
+  { type: 'phone', min: 15, max: 25, w: 2 },
+  { type: 'exercise', min: 8, max: 12, w: 1, morning: 3 },
+  { type: 'hum', min: 10, max: 16, w: 1.5 },
+  { type: 'dustOff', min: 4, max: 6, w: 1 },
+];
+
+function pickLocalActivity() {
+  const h = new Date().getHours();
+  const morning = h >= 7 && h < 10;
+  const night = h >= 22 || h < 6;
+  const weighted = LOCAL_ACTS.map((a) => ({
+    a,
+    w: a.w * (morning && a.morning ? a.morning : 1) * (night && a.night ? a.night : 1),
+  }));
+  const total = weighted.reduce((s, x) => s + x.w, 0);
+  let roll = Math.random() * total;
+  for (const x of weighted) {
+    roll -= x.w;
+    if (roll <= 0) return x.a;
+  }
+  return LOCAL_ACTS[0];
+}
+
+let prevMusicish = false;
 let walking = false;
 let act = null;              // main-driven choreography: {type, facing}
 let localActivity = null;    // renderer-driven idle activity: {type, until}
@@ -86,6 +118,13 @@ function frame(now) {
   const a = audio.update();
   const musicish = a.mode === 'locked' || a.mode === 'reactive';
 
+  // just finished dancing: wipe that brow
+  if (prevMusicish && !musicish && !act && !walking && !draggingWin && a.mode !== 'talking') {
+    character.actDur = 2.2;
+    localActivity = { type: 'wipeSweat', until: now + 2200 };
+  }
+  prevMusicish = musicish;
+
   if (draggingWin) {
     // being carried by the user's cursor
     character.setBehavior('grabbed');
@@ -125,11 +164,12 @@ function frame(now) {
       if (!asleep) {
         activityTimer -= dt;
         if (activityTimer <= 0) {
-          activityTimer = 25 + Math.random() * 35;
-          if (Math.random() < 0.5) {
-            const type = Math.random() < 0.55 ? 'read' : 'juggle';
-            const dur = type === 'read' ? 22000 + Math.random() * 15000 : 9000 + Math.random() * 7000;
-            localActivity = { type, until: now + dur };
+          activityTimer = 22 + Math.random() * 30;
+          if (Math.random() < 0.65) {
+            const pick = pickLocalActivity();
+            const durSec = pick.min + Math.random() * (pick.max - pick.min);
+            character.actDur = durSec;
+            localActivity = { type: pick.type, until: now + durSec * 1000 };
           }
         }
       }

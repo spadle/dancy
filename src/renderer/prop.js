@@ -597,6 +597,283 @@ function drawCookies() {
   g.globalAlpha = 1;
 }
 
+// ---------- basketball hoop ----------
+let goalTimer = 0;
+
+window.dancy.on('goal', () => {
+  goalTimer = 2.2;
+  playFanfare();
+});
+
+function drawHoop() {
+  const u = W / 100;
+  const rimCX = 70 * u, rimCY = 63 * u; // must match RIM_OFF in main.js
+
+  groundShadow(50 * u, H - 2 * u, 34 * u);
+
+  // pole + base
+  g.strokeStyle = '#5a616e';
+  g.lineWidth = 6 * u;
+  g.beginPath();
+  g.moveTo(16 * u, H - 4 * u);
+  g.lineTo(16 * u, 20 * u);
+  g.quadraticCurveTo(16 * u, 12 * u, 28 * u, 12 * u);
+  g.lineTo(38 * u, 12 * u);
+  g.stroke();
+  g.fillStyle = '#4a5058';
+  rr(4 * u, H - 8 * u, 26 * u, 6 * u, 2 * u);
+  g.fill();
+
+  // backboard
+  const bbX = 34 * u, bbY = 8 * u, bbW = 58 * u, bbH = 44 * u;
+  const flash = goalTimer > 0 ? 0.5 + Math.sin(t * 20) * 0.15 : 0;
+  g.fillStyle = 'rgba(240,244,248,0.95)';
+  rr(bbX, bbY, bbW, bbH, 3 * u);
+  g.fill();
+  g.strokeStyle = goalTimer > 0 ? `rgba(230,60,60,${0.8 + flash * 0.2})` : '#8b95a3';
+  g.lineWidth = 2 * u;
+  g.stroke();
+  // shooter square
+  g.strokeStyle = '#c04a3e';
+  g.lineWidth = 1.6 * u;
+  g.strokeRect(rimCX - 9 * u, bbY + 20 * u, 18 * u, 14 * u);
+
+  // GOAL! on the backboard
+  if (goalTimer > 0) {
+    g.save();
+    g.globalAlpha = Math.min(1, goalTimer / 0.3);
+    g.fillStyle = '#e03c3c';
+    g.font = `bold ${Math.round(15 * u)}px "Segoe UI", sans-serif`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.shadowColor = 'rgba(224,60,60,0.7)';
+    g.shadowBlur = 6 * u;
+    g.fillText('GOAL!', bbX + bbW / 2, bbY + 13 * u + Math.sin(t * 14) * 1.2 * u);
+    g.restore();
+  }
+
+  // rim
+  g.strokeStyle = goalTimer > 0 ? '#ff8438' : '#e8622e';
+  g.lineWidth = 3.2 * u;
+  g.beginPath();
+  g.moveTo(rimCX - 13 * u, rimCY);
+  g.lineTo(rimCX + 13 * u, rimCY);
+  g.stroke();
+  // rim-to-board bracket
+  g.lineWidth = 2 * u;
+  g.beginPath();
+  g.moveTo(rimCX - 13 * u, rimCY);
+  g.lineTo(bbX + 4 * u, rimCY - 5 * u);
+  g.stroke();
+
+  // net (criss-cross)
+  g.strokeStyle = 'rgba(235,238,242,0.85)';
+  g.lineWidth = 1 * u;
+  const netTop = rimCY + 1 * u, netBot = rimCY + 20 * u;
+  for (let i = 0; i <= 4; i++) {
+    const fx = rimCX - 12 * u + i * 6 * u;
+    const bx2 = rimCX - 7 * u + i * 3.5 * u;
+    g.beginPath();
+    g.moveTo(fx, netTop);
+    g.quadraticCurveTo((fx + bx2) / 2 + 2 * u, (netTop + netBot) / 2, bx2, netBot);
+    g.stroke();
+    g.beginPath();
+    g.moveTo(rimCX + 12 * u - i * 6 * u, netTop);
+    g.quadraticCurveTo((rimCX + 12 * u - i * 6 * u + rimCX + 7 * u - i * 3.5 * u) / 2 - 2 * u,
+      (netTop + netBot) / 2, rimCX + 7 * u - i * 3.5 * u, netBot);
+    g.stroke();
+  }
+}
+
+// ---------- basketball ----------
+function drawBBall() {
+  const cx = W / 2, cy = H / 2;
+  const r = W * 0.44;
+  g.save();
+  g.translate(cx, cy);
+  g.rotate(ballAngle);
+  const grad = g.createRadialGradient(-r * 0.3, -r * 0.35, r * 0.2, 0, 0, r);
+  grad.addColorStop(0, '#f09045');
+  grad.addColorStop(1, '#cf6a24');
+  g.fillStyle = grad;
+  g.beginPath();
+  g.arc(0, 0, r, 0, Math.PI * 2);
+  g.fill();
+  g.strokeStyle = '#5f3416';
+  g.lineWidth = 1.4;
+  g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.stroke();
+  g.beginPath(); g.moveTo(-r, 0); g.lineTo(r, 0); g.stroke();
+  g.beginPath(); g.moveTo(0, -r); g.lineTo(0, r); g.stroke();
+  g.beginPath(); g.arc(-r * 1.15, 0, r * 0.85, -Math.PI * 0.32, Math.PI * 0.32); g.stroke();
+  g.beginPath(); g.arc(r * 1.15, 0, r * 0.85, Math.PI * 0.68, Math.PI * 1.32); g.stroke();
+  g.restore();
+}
+
+// a quick brass fanfare for goals
+function playFanfare() {
+  try {
+    const ctx = new AudioContext();
+    const notes = [
+      { f: 392, t: 0, d: 0.14 }, { f: 392, t: 0.16, d: 0.14 }, { f: 392, t: 0.32, d: 0.14 },
+      { f: 523.25, t: 0.5, d: 0.55 },
+    ];
+    for (const n of notes) {
+      for (const detune of [0, 4]) {
+        const osc = ctx.createOscillator();
+        osc.type = 'square';
+        osc.frequency.value = n.f;
+        osc.detune.value = detune;
+        const gain = ctx.createGain();
+        const t0 = ctx.currentTime + n.t;
+        gain.gain.setValueAtTime(0.0001, t0);
+        gain.gain.exponentialRampToValueAtTime(0.16, t0 + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, t0 + n.d);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(t0);
+        osc.stop(t0 + n.d + 0.05);
+      }
+    }
+    setTimeout(() => ctx.close().catch(() => {}), 1800);
+  } catch (_) { /* no audio available */ }
+}
+
+// ---------- park bench ----------
+function drawBench() {
+  const u = W / 124;
+  const cx = W / 2;
+  const seatY = H * 0.42;
+  const wood = g.createLinearGradient(0, seatY, 0, seatY + 8 * u);
+  wood.addColorStop(0, '#b58453');
+  wood.addColorStop(1, '#8f6238');
+
+  groundShadow(cx, H - 2 * u, 52 * u);
+
+  // legs (cast iron)
+  g.strokeStyle = '#4a4448';
+  g.lineWidth = 4 * u;
+  for (const side of [-1, 1]) {
+    const lx = cx + side * 46 * u;
+    g.beginPath();
+    g.moveTo(lx, seatY + 4 * u);
+    g.lineTo(lx, H - 4 * u);
+    g.stroke();
+    g.beginPath();
+    g.moveTo(lx - 6 * u, H - 4 * u);
+    g.lineTo(lx + 6 * u, H - 4 * u);
+    g.stroke();
+  }
+
+  // backrest slats
+  for (let i = 0; i < 2; i++) {
+    g.fillStyle = wood;
+    rr(cx - 52 * u, seatY - (16 - i * 7) * u, 104 * u, 5 * u, 2 * u);
+    g.fill();
+    g.strokeStyle = 'rgba(90,55,25,0.5)';
+    g.lineWidth = 1;
+    g.stroke();
+  }
+  // backrest posts
+  g.strokeStyle = '#4a4448';
+  g.lineWidth = 3 * u;
+  for (const side of [-1, 1]) {
+    g.beginPath();
+    g.moveTo(cx + side * 46 * u, seatY - 18 * u);
+    g.lineTo(cx + side * 46 * u, seatY + 4 * u);
+    g.stroke();
+  }
+  // seat slats
+  for (let i = 0; i < 2; i++) {
+    g.fillStyle = wood;
+    rr(cx - 54 * u, seatY + i * 6 * u, 108 * u, 5 * u, 2 * u);
+    g.fill();
+    g.strokeStyle = 'rgba(90,55,25,0.5)';
+    g.lineWidth = 1;
+    g.stroke();
+  }
+}
+
+// ---------- stray cat passing through ----------
+const STRAY_DIR = Number(new URLSearchParams(location.search).get('dir') || 1);
+function drawStray() {
+  const u = W / 62;
+  const cx = W / 2, groundY = H - 4 * u;
+  const ph = t * 4.2;
+
+  g.save();
+  g.translate(cx, 0);
+  g.scale(STRAY_DIR, 1); // face the walking direction
+  g.translate(-cx, 0);
+
+  // shadow
+  g.fillStyle = 'rgba(20,16,28,0.18)';
+  g.beginPath();
+  g.ellipse(cx, groundY + 2 * u, 20 * u, 2.6 * u, 0, 0, Math.PI * 2);
+  g.fill();
+
+  // trotting legs
+  g.strokeStyle = '#d98b3f';
+  g.lineWidth = 3 * u;
+  g.lineCap = 'round';
+  for (let i = 0; i < 4; i++) {
+    const phase = ph * Math.PI * 2 + i * Math.PI * 0.55;
+    const lx = cx - 10 * u + i * 7 * u;
+    const lift = Math.max(0, Math.sin(phase)) * 3 * u;
+    const swing = Math.cos(phase) * 2.4 * u;
+    g.beginPath();
+    g.moveTo(lx, groundY - 9 * u);
+    g.lineTo(lx + swing, groundY - lift);
+    g.stroke();
+  }
+
+  // body
+  const bob = Math.abs(Math.sin(ph * Math.PI * 2)) * 1.2 * u;
+  g.fillStyle = '#e39a4d';
+  g.beginPath();
+  g.ellipse(cx, groundY - 12 * u - bob, 15 * u, 7.5 * u, 0, 0, Math.PI * 2);
+  g.fill();
+  // stripes
+  g.strokeStyle = '#c47a2e';
+  g.lineWidth = 1.6 * u;
+  for (let i = -1; i <= 1; i++) {
+    g.beginPath();
+    g.arc(cx + i * 5 * u, groundY - 16 * u - bob, 4 * u, Math.PI * 0.15, Math.PI * 0.85);
+    g.stroke();
+  }
+  // tail (upright, flicking)
+  g.strokeStyle = '#e39a4d';
+  g.lineWidth = 2.6 * u;
+  g.beginPath();
+  g.moveTo(cx - 14 * u, groundY - 15 * u - bob);
+  g.quadraticCurveTo(cx - 20 * u, groundY - 26 * u, cx - 17 * u + Math.sin(t * 3) * 2 * u, groundY - 30 * u - bob);
+  g.stroke();
+  // head
+  const hx = cx + 15 * u, hy = groundY - 17 * u - bob;
+  g.fillStyle = '#e39a4d';
+  g.beginPath();
+  g.arc(hx, hy, 6.5 * u, 0, Math.PI * 2);
+  g.fill();
+  // ears
+  for (const s of [-1, 1]) {
+    g.beginPath();
+    g.moveTo(hx + s * 4.5 * u, hy - 4 * u);
+    g.lineTo(hx + s * 6.5 * u, hy - 9 * u);
+    g.lineTo(hx + s * 1 * u, hy - 6 * u);
+    g.closePath();
+    g.fill();
+  }
+  // face (side-ish)
+  g.fillStyle = '#3b332c';
+  g.beginPath(); g.arc(hx + 2.5 * u, hy - 1 * u, 1 * u, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#e88a9c';
+  g.beginPath();
+  g.moveTo(hx + 5.5 * u, hy + 1 * u);
+  g.lineTo(hx + 7 * u, hy + 1.8 * u);
+  g.lineTo(hx + 5.5 * u, hy + 2.6 * u);
+  g.closePath();
+  g.fill();
+  g.restore();
+}
+
 function rr(x, y, w, h, r) {
   g.beginPath();
   g.moveTo(x + r, y);
@@ -636,9 +913,10 @@ setInterval(() => {
     if (respawnTimer <= 0) { cookieCount++; respawnTimer = 40; }
   }
   // ball spin from horizontal velocity
-  if (TYPE === 'ball' && Math.abs(ballVx) > 0.5) {
+  if ((TYPE === 'ball' || TYPE === 'bball' || TYPE === 'bball2') && Math.abs(ballVx) > 0.5) {
     ballAngle += (ballVx / (W * 0.42)) * dt;
   }
+  if (goalTimer > 0) goalTimer -= dt;
 
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.clearRect(0, 0, W, H);
@@ -646,6 +924,10 @@ setInterval(() => {
   else if (TYPE === 'lamp') drawLamp();
   else if (TYPE === 'ball') drawBall();
   else if (TYPE === 'boombox') drawBoombox();
+  else if (TYPE === 'bench') drawBench();
+  else if (TYPE === 'stray') drawStray();
+  else if (TYPE === 'hoop') drawHoop();
+  else if (TYPE === 'bball' || TYPE === 'bball2') drawBBall();
   else drawCookies();
 }, 83);
 
@@ -711,7 +993,10 @@ document.addEventListener('mouseleave', () => {
   if (!dragging) setIgnore(true);
 });
 
-ignoring = true;
-window.dancy.send('set-ignore', true);
-window.dancy.send('prop-ready', TYPE);
+if (TYPE !== 'stray') {
+  // the stray cat is scenery: permanently click-through, no interaction
+  ignoring = true;
+  window.dancy.send('set-ignore', true);
+  window.dancy.send('prop-ready', TYPE);
+}
 console.log(`prop ${TYPE} up`);

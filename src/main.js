@@ -24,7 +24,7 @@ const STYLE_LABELS = {
   sway: 'Sway (classical/chill)',
   robot: 'Robot',
 };
-const CHARACTERS = ['dancy', 'kiwi', 'momo', 'dex', 'bolt', 'mochi', 'moku', 'susu'];
+const CHARACTERS = ['dancy', 'kiwi', 'momo', 'dex', 'bolt', 'mochi', 'moku', 'susu', 'yuna', 'ara'];
 const CHARACTER_LABELS = {
   dancy: 'Dancy (orange blob)',
   kiwi: 'Kiwi (green blob)',
@@ -34,14 +34,24 @@ const CHARACTER_LABELS = {
   mochi: 'Mochi (cat)',
   moku: 'Moku (forest spirit)',
   susu: 'Susu (soot sprite)',
+  yuna: 'Yuna (woman, long hair)',
+  ara: 'Ara (woman, ponytail)',
 };
-const PROP_TYPES = ['plant', 'lamp', 'ball', 'boombox', 'cookies'];
+const PROP_TYPES = ['plant', 'lamp', 'ball', 'boombox', 'cookies', 'bench', 'hoop', 'bball', 'bball2'];
+// basketballs belong to the hoop and are hidden from the Stuff menu
+const MENU_PROPS = ['plant', 'lamp', 'ball', 'boombox', 'cookies', 'bench', 'hoop'];
+// rim center relative to the hoop window (must match the drawing in prop.js)
+const RIM_OFF = { x: 0.70, y: 0.394 };
 const PROP_LABELS = {
   plant: 'Plant pot',
   lamp: 'Light stand',
   ball: 'Beach ball',
   boombox: 'Boombox',
   cookies: 'Cookie jar',
+  bench: 'Park bench',
+  hoop: 'Basketball hoop',
+  bball: 'Basketball',
+  bball2: 'Basketball',
 };
 const PROP_SIZES = {
   plant: { w: 76, h: 92 },
@@ -49,6 +59,10 @@ const PROP_SIZES = {
   ball: { w: 44, h: 44 },
   boombox: { w: 88, h: 64 },
   cookies: { w: 56, h: 54 },
+  bench: { w: 124, h: 66 },
+  hoop: { w: 100, h: 160 },
+  bball: { w: 34, h: 34 },
+  bball2: { w: 34, h: 34 },
 };
 
 // full plant growth takes ~6 hours of app uptime (faster while idle, lamp helps)
@@ -72,6 +86,10 @@ let settings = {
     ball: { enabled: false, x: null, y: null },
     boombox: { enabled: false, x: null, y: null, on: false },
     cookies: { enabled: false, x: null, y: null },
+    bench: { enabled: false, x: null, y: null },
+    hoop: { enabled: false, x: null, y: null },
+    bball: { enabled: false, x: null, y: null },
+    bball2: { enabled: false, x: null, y: null },
   },
 };
 let status = { mode: 'idle', bpm: 0, genre: '-', style: '-' };
@@ -226,7 +244,7 @@ function buildMenuTemplate(fromTray) {
     },
     {
       label: 'Stuff',
-      submenu: PROP_TYPES.map((t) => check(PROP_LABELS[t], settings.props[t].enabled, () => toggleProp(t))),
+      submenu: MENU_PROPS.map((t) => check(PROP_LABELS[t], settings.props[t].enabled, () => toggleProp(t))),
     },
     {
       label: 'Size',
@@ -278,6 +296,18 @@ function buildPropMenu(type) {
   if (type === 'cookies') {
     items.push({ label: 'Dancy, have a cookie', click: () => startSnack(true) });
   }
+  if (type === 'bench') {
+    items.push({ label: 'Dancy, take a seat', click: () => startBenchTime() });
+  }
+  if (type === 'hoop') {
+    items.push({ label: 'Dancy, shoot some hoops', click: () => startHoopPlay(true) });
+  }
+  if (type === 'bball' || type === 'bball2') {
+    items.push({ label: 'Dancy, shoot some hoops', click: () => startHoopPlay(true) });
+    items.push({ type: 'separator' });
+    items.push({ label: 'Put the hoop away', click: () => { if (settings.props.hoop.enabled) toggleProp('hoop'); } });
+    return items;
+  }
   items.push({ type: 'separator' });
   items.push({ label: 'Put away', click: () => toggleProp(type) });
   return items;
@@ -318,14 +348,42 @@ function toggleProp(type) {
   refreshTrayMenu();
   if (!p.enabled) {
     if (type === 'ball') stopBallSim();
+    if (type === 'hoop') {
+      // the basketballs go away with the hoop
+      for (const bt of ['bball', 'bball2']) {
+        stopBBallSim(bt);
+        settings.props[bt].enabled = false;
+        if (propWins[bt]) propWins[bt].close();
+      }
+      heldBall = null;
+      saveSettings();
+    }
     if (propWins[type]) propWins[type].close();
     return;
   }
   if (p.x != null && p.y != null) {
     createPropWindow(type, p.x, p.y);
+    if (type === 'hoop') placeBasketballs();
   } else {
     startFetchProp(type);
   }
+}
+
+function placeBasketballs() {
+  if (!propWins.hoop) return;
+  const hb = propWins.hoop.getBounds();
+  const wa = screen.getDisplayMatching(hb).workArea;
+  const floor = wa.y + wa.height;
+  ['bball', 'bball2'].forEach((bt, i) => {
+    const p = settings.props[bt];
+    p.enabled = true;
+    if (p.x == null || p.y == null) {
+      p.x = Math.min(hb.x + hb.width + 10 + i * 30, wa.x + wa.width - 40);
+      p.y = floor - PROP_SIZES[bt].h;
+    }
+    createPropWindow(bt, p.x, p.y);
+  });
+  saveSettings();
 }
 
 function toggleLampLight() {
@@ -357,6 +415,19 @@ function propTargetSpot(type, charBounds, wa) {
 
 // ---------- choreography engine ----------
 function busyWithChoreo() { return choreo !== null; }
+
+// setPosition rejects non-finite/overflow values with a cryptic TypeError;
+// guard every animated position through here
+function safePos(w, x, y, tag) {
+  if (!w || !Number.isFinite(x) || !Number.isFinite(y)) {
+    if (DEBUG) console.log(`[pos-guard] ${tag || '?'} rejected x=${x} y=${y}`);
+    return;
+  }
+  // | 0 also normalizes negative zero, which setPosition rejects
+  try { w.setPosition(Math.round(x) | 0, Math.round(y) | 0); } catch (err) {
+    if (DEBUG) console.log(`[pos-guard] ${tag || '?'} threw for x=${x} y=${y}: ${err.message}`);
+  }
+}
 
 function endChoreo() {
   if (!choreo) return;
@@ -411,7 +482,7 @@ function startFetchProp(type) {
     {
       dur: Math.max(800, Math.abs(edgeX - homeX) / 0.09),
       begin: () => win.webContents.send('walk', { dir }),
-      tick: (p) => win.setPosition(Math.round(homeX + (edgeX - homeX) * p), b.y),
+      tick: (p) => safePos(win, homeX + (edgeX - homeX) * p, b.y, 'fetch-walk'),
     },
     { dur: 700 },
     {
@@ -424,8 +495,8 @@ function startFetchProp(type) {
         const px = propEdgeX + (spot.x - propEdgeX) * p;
         // the character stays right behind the prop, pushing it
         const cx = fromLeft ? px + pw + 2 : px - b.width - 2;
-        win.setPosition(Math.round(cx), b.y);
-        if (propWin) propWin.setPosition(Math.round(px), spot.y);
+        safePos(win, cx, b.y, 'fetch-carry');
+        if (propWin) safePos(propWin, px, spot.y, 'fetch-prop');
       },
     },
   ], () => {
@@ -433,6 +504,7 @@ function startFetchProp(type) {
     settings.props[type].y = spot.y;
     saveSettings();
     sendPropState(type);
+    if (type === 'hoop') placeBasketballs();
     win.webContents.send('act', { type: 'cheer' });
     setTimeout(() => { if (win && !busyWithChoreo()) win.webContents.send('act', { type: 'none' }); }, 1500);
     endChoreo();
@@ -448,6 +520,7 @@ function placePropQuietly(type) {
   settings.props[type].y = spot.y;
   saveSettings();
   createPropWindow(type, spot.x, spot.y);
+  if (type === 'hoop') setTimeout(placeBasketballs, 400);
 }
 
 // walk the character next to a prop window, then hold an action pose there.
@@ -474,7 +547,7 @@ function walkToProp(type, act, arrive, holdMs, gap) {
     {
       dur: Math.max(400, dist / 0.07),
       begin: () => { if (dist > 12) win.webContents.send('walk', { dir }); },
-      tick: (p) => win.setPosition(Math.round(b.x + (targetX - b.x) * p), Math.round(b.y + (targetY - b.y) * p)),
+      tick: (p) => safePos(win, b.x + (targetX - b.x) * p, b.y + (targetY - b.y) * p, 'walkToProp'),
     },
     {
       dur: holdMs,
@@ -597,7 +670,7 @@ function startBallSim() {
     if (x >= wa.x + wa.width - b.width) { x = wa.x + wa.width - b.width; ballVel.vx = -Math.abs(ballVel.vx) * 0.7; }
     if (y === floorY) ballVel.vx *= Math.exp(-dt * 1.1); // rolling friction
 
-    bw.setPosition(Math.round(x), Math.round(y));
+    safePos(bw, x, y, 'ball');
     bw.webContents.send('ball-motion', { vx: ballVel.vx, onFloor: y === floorY });
 
     if (y === floorY && Math.abs(ballVel.vx) < 14 && Math.abs(ballVel.vy) < 30) {
@@ -658,11 +731,33 @@ function startCharToss(vx, vy) {
     if (x >= wa.x + wa.width - b.width) { x = wa.x + wa.width - b.width; tossVel.vx = -Math.abs(tossVel.vx) * 0.6; }
     if (y === floorY) tossVel.vx *= Math.exp(-dt * 2);
 
-    win.setPosition(Math.round(x), Math.round(y));
+    safePos(win, x, y, 'toss');
+
+    // flying dunk: if Dancy carries a basketball through the rim, that's a GOAL
+    if (heldBall) {
+      attachBallToChar(heldBall);
+      const rim = rimCenter();
+      if (rim && propWins[heldBall] && tossVel.vy > -50) {
+        const ballB = propWins[heldBall].getBounds();
+        const bcx = ballB.x + ballB.width / 2;
+        const bcy = ballB.y + ballB.height / 2;
+        if (Math.abs(bcx - rim.x) < 20 && Math.abs(bcy - rim.y) < 16) {
+          const dunked = heldBall;
+          heldBall = null;
+          scoreGoal(dunked); // GOAL! (also makes Dancy cheer mid-air)
+        }
+      }
+    }
 
     if (y === floorY && Math.abs(tossVel.vx) < 20 && Math.abs(tossVel.vy) < 40) {
       clearInterval(tossTimer);
       tossTimer = null;
+      if (heldBall) {
+        // landed still holding the ball: just drop it
+        const dropped = heldBall;
+        heldBall = null;
+        startBBallSim(dropped, (Math.random() - 0.5) * 80, 60);
+      }
       win.webContents.send('act', { type: 'dizzy' });
       setTimeout(() => {
         if (win && !busyWithChoreo()) win.webContents.send('act', { type: 'none' });
@@ -670,6 +765,124 @@ function startCharToss(vx, vy) {
       }, 2300);
     }
   }, 16);
+}
+
+// ---------- bench time ----------
+function startBenchTime() {
+  if (!win || !propWins.bench || busyWithChoreo()) return;
+  cancelWander();
+  stopWalk(false);
+  const b = win.getBounds();
+  const pb = propWins.bench.getBounds();
+  // seat: somewhere along the bench, character's feet at seat height
+  const seatX = Math.round(pb.x + pb.width * (0.22 + Math.random() * 0.35));
+  const seatY = Math.round(pb.y + pb.height * 0.42 - b.height + 6);
+  const sideX = b.x < pb.x ? pb.x - b.width - 2 : pb.x + pb.width + 2;
+  const groundY = pb.y + pb.height - b.height;
+  const pose = Math.random() < 0.55 ? 'sitread' : 'sit'; // sometimes reads on the bench
+  if (DEBUG) console.log(`[activity] bench time (${pose})`);
+  choreo = { type: 'bench', timer: null };
+  const hop = (x0, y0, x1, y1, up) => ({
+    dur: 520, linear: true,
+    tick: (p) => {
+      const x = x0 + (x1 - x0) * p;
+      const y = y0 + (y1 - y0) * p - up * Math.sin(Math.PI * p);
+      safePos(win, x, y, 'hop');
+    },
+  });
+  animateWindows([
+    {
+      dur: Math.max(300, Math.abs(sideX - b.x) / 0.07),
+      begin: () => { if (Math.abs(sideX - b.x) > 12) win.webContents.send('walk', { dir: sideX > b.x ? 1 : -1 }); },
+      tick: (p) => safePos(win, b.x + (sideX - b.x) * p, b.y + (groundY - b.y) * p, 'bench-walk'),
+    },
+    { ...hop(sideX, groundY, seatX, seatY, 40), begin: () => win.webContents.send('walk-end') },
+    { dur: 16000 + Math.random() * 14000, begin: () => win.webContents.send('act', { type: pose }) },
+    { ...hop(seatX, seatY, sideX, groundY, 36), begin: () => win.webContents.send('act', { type: 'none' }) },
+  ], () => {
+    clampToWorkArea(win);
+    endChoreo();
+  });
+}
+
+// ---------- a stray cat wanders by ----------
+let strayWin = null;
+let lastStrayAt = 0;
+
+function startStrayCat() {
+  if (!win || strayWin || busyWithChoreo()) return;
+  const cooldown = process.env.DANCY_WANDER_FAST ? 20 * 1000 : 8 * 60 * 1000;
+  if (Date.now() - lastStrayAt < cooldown) return;
+  lastStrayAt = Date.now();
+
+  const b = win.getBounds();
+  const wa = screen.getDisplayMatching(b).workArea;
+  const sw = 62, sh = 44;
+  const fromLeft = Math.random() < 0.5;
+  const dir = fromLeft ? 1 : -1;
+  let sx = fromLeft ? wa.x - sw : wa.x + wa.width;
+  const sy = wa.y + wa.height - sh + 2;
+
+  strayWin = new BrowserWindow(baseWindowOpts(sw, sh, Math.round(sx), sy));
+  if (settings.alwaysOnTop) strayWin.setAlwaysOnTop(true, 'screen-saver');
+  strayWin.setMenu(null);
+  strayWin.setIgnoreMouseEvents(true); // just passing through, not interactive
+  strayWin.loadFile(path.join(__dirname, 'renderer', 'prop.html'), { query: { type: 'stray', dir: String(dir) } });
+  strayWin.on('closed', () => { strayWin = null; });
+  if (DEBUG) console.log('[activity] a stray cat wanders by...');
+
+  let speed = 65; // px/s, bolts to ~170 when chased
+  let chasing = false;
+  let last = Date.now();
+  const timer = setInterval(() => {
+    if (!strayWin || !win) { clearInterval(timer); return; }
+    const now = Date.now();
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    sx += dir * speed * dt;
+    try { strayWin.setPosition(Math.round(sx), sy); } catch (_) { clearInterval(timer); return; }
+
+    // Dancy spots the cat and gives chase!
+    if (!chasing && idleish() && !busyWithChoreo() && dragState.size === 0) {
+      const cb = win.getBounds();
+      if (Math.abs((sx + sw / 2) - (cb.x + cb.width / 2)) < wa.width * 0.45) {
+        chasing = true;
+        speed = 170;
+        cancelWander();
+        stopWalk(false);
+        choreo = { type: 'chase', timer: null };
+        win.webContents.send('act', { type: 'chase', facing: dir });
+        let lastC = Date.now();
+        choreo.timer = setInterval(() => {
+          if (!win || !strayWin || dragState.size > 0) return endChoreo();
+          const nowC = Date.now();
+          const dtC = Math.min(0.05, (nowC - lastC) / 1000);
+          lastC = nowC;
+          const cb2 = win.getBounds();
+          let nx = cb2.x + dir * 130 * dtC; // fast, but never quite fast enough
+          nx = Math.min(Math.max(nx, wa.x + 4), wa.x + wa.width - cb2.width - 4);
+          safePos(win, nx, cb2.y, 'chase');
+        }, 16);
+      }
+    }
+
+    // cat escapes off-screen
+    if (sx < wa.x - sw - 10 || sx > wa.x + wa.width + 10) {
+      clearInterval(timer);
+      if (strayWin) strayWin.close();
+      if (chasing) {
+        endChoreo(); // Dancy stops, looks around, wanders off
+      }
+    }
+  }, 16);
+}
+
+// ---------- admiring the flowers ----------
+function startAdmirePlant() {
+  if (!settings.props.plant.enabled || !propWins.plant) return;
+  if (settings.props.plant.stage < 4) return;
+  const ok = walkToProp('plant', 'admire', null, 6000 + Math.random() * 5000);
+  if (DEBUG && ok) console.log('[activity] admiring the flowers');
 }
 
 // ---------- edge climbing ----------
@@ -691,7 +904,7 @@ function startEdgeClimb() {
     {
       dur: Math.max(400, Math.abs(wallX - b.x) / 0.07),
       begin: () => { if (Math.abs(wallX - b.x) > 12) win.webContents.send('walk', { dir }); },
-      tick: (p) => win.setPosition(Math.round(b.x + (wallX - b.x) * p), groundY),
+      tick: (p) => safePos(win, b.x + (wallX - b.x) * p, groundY, 'climb-walk'),
     },
     {
       dur: climbH / 0.045, linear: true, // steady ~45 px/s climb
@@ -699,13 +912,13 @@ function startEdgeClimb() {
         win.webContents.send('walk-end');
         win.webContents.send('act', { type: 'climb', facing: dir });
       },
-      tick: (p) => win.setPosition(wallX, Math.round(groundY - climbH * p)),
+      tick: (p) => safePos(win, wallX, groundY - climbH * p, 'climb-up'),
     },
     { dur: 1100 }, // hang at the top, look around
     {
       dur: Math.max(300, Math.sqrt((2 * climbH) / 2600) * 1000), linear: true,
       begin: () => win.webContents.send('act', { type: 'flail', facing: -dir }),
-      tick: (p) => win.setPosition(wallX, Math.round(topY + climbH * p * p)), // free fall
+      tick: (p) => safePos(win, wallX, topY + climbH * p * p, 'climb-fall'),
     },
   ], () => {
     win.webContents.send('act', { type: 'none' });
@@ -731,7 +944,7 @@ function startPeekaboo() {
   choreo = { type: 'peekaboo', timer: null };
   const slide = (x0, x1, speed) => ({
     dur: Math.max(250, Math.abs(x1 - x0) / speed),
-    tick: (p) => win.setPosition(Math.round(x0 + (x1 - x0) * p), b.y),
+    tick: (p) => safePos(win, x0 + (x1 - x0) * p, b.y, 'peekaboo'),
   });
   animateWindows([
     { ...slide(homeX, edgeX, 0.07), begin: () => win.webContents.send('walk', { dir }) },
@@ -765,14 +978,14 @@ function startSitOnBoombox() {
     tick: (p) => {
       const x = x0 + (x1 - x0) * p;
       const y = y0 + (y1 - y0) * p - up * Math.sin(Math.PI * p);
-      win.setPosition(Math.round(x), Math.round(y));
+      safePos(win, x, y, 'hop');
     },
   });
   animateWindows([
     {
       dur: Math.max(300, Math.abs(sideX - b.x) / 0.07),
       begin: () => { if (Math.abs(sideX - b.x) > 12) win.webContents.send('walk', { dir: sideX > b.x ? 1 : -1 }); },
-      tick: (p) => win.setPosition(Math.round(b.x + (sideX - b.x) * p), Math.round(b.y + (groundY - b.y) * p)),
+      tick: (p) => safePos(win, b.x + (sideX - b.x) * p, b.y + (groundY - b.y) * p, 'boombox-walk'),
     },
     { ...hop(sideX, groundY, seatX, seatY, 46), begin: () => win.webContents.send('walk-end') },
     { dur: 12000 + Math.random() * 8000, begin: () => win.webContents.send('act', { type: 'sit' }) },
@@ -808,7 +1021,7 @@ function startFollowMouse() {
       if (dir !== followDir) { followDir = dir; win.webContents.send('walk', { dir }); }
       let nx = b.x + dir * 88 * dt;
       nx = Math.min(Math.max(nx, wa.x + 4), wa.x + wa.width - b.width - 4);
-      win.setPosition(Math.round(nx), b.y);
+      safePos(win, nx, b.y, 'follow');
     } else if (followDir !== 0) {
       followDir = 0;
       win.webContents.send('walk-end'); // caught up: stop and gaze up at the cursor
@@ -865,6 +1078,183 @@ setInterval(() => {
   });
 }, 160);
 
+// ---------- basketball ----------
+let heldBall = null;           // basketball type currently in the character's hands
+const bballSims = {};          // type -> { timer, vx, vy }
+
+function rimCenter() {
+  if (!propWins.hoop) return null;
+  const hb = propWins.hoop.getBounds();
+  return { x: hb.x + hb.width * RIM_OFF.x, y: hb.y + hb.height * RIM_OFF.y };
+}
+
+function attachBallToChar(type) {
+  const bw = propWins[type];
+  if (!bw || !win) return;
+  const cb = win.getBounds();
+  safePos(bw, cb.x + cb.width / 2 - PROP_SIZES[type].w / 2, cb.y + cb.height - PROP_SIZES[type].h + 4, 'held-ball');
+}
+
+function stopBBallSim(type) {
+  const sim = bballSims[type];
+  if (sim) clearInterval(sim.timer);
+  delete bballSims[type];
+  if (propWins[type]) propWins[type].webContents.send('ball-motion', { vx: 0, onFloor: true });
+}
+
+function scoreGoal(type) {
+  const rim = rimCenter();
+  if (!rim || !propWins[type]) return;
+  stopBBallSim(type);
+  if (DEBUG) console.log('[hoop] GOAL!');
+  if (propWins.hoop) propWins.hoop.webContents.send('goal');
+  // ball snaps to the rim and drops through the net
+  const bw = propWins[type];
+  const half = PROP_SIZES[type].w / 2;
+  safePos(bw, rim.x - half, rim.y - half + 2, 'goal-snap');
+  let step = 0;
+  const netDrop = setInterval(() => {
+    if (!propWins[type]) { clearInterval(netDrop); return; }
+    step++;
+    const b = propWins[type].getBounds();
+    safePos(propWins[type], b.x, b.y + 7, 'net-drop');
+    if (step >= 6) {
+      clearInterval(netDrop);
+      startBBallSim(type, (Math.random() - 0.5) * 60, 120); // gentle bounce out below
+    }
+  }, 45);
+  // celebration!
+  if (win) {
+    win.webContents.send('act', { type: 'cheer' });
+    setTimeout(() => { if (win && !busyWithChoreo()) win.webContents.send('act', { type: 'none' }); }, 1800);
+  }
+}
+
+function startBBallSim(type, vx, vy) {
+  const bw = propWins[type];
+  if (!bw) return;
+  stopBBallSim(type);
+  const sim = { vx, vy, timer: null };
+  bballSims[type] = sim;
+  let last = Date.now();
+  let scored = false;
+  sim.timer = setInterval(() => {
+    const w = propWins[type];
+    if (!w) return stopBBallSim(type);
+    const now = Date.now();
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    const b = w.getBounds();
+    const wa = screen.getDisplayMatching(b).workArea;
+    const floorY = wa.y + wa.height - b.height;
+
+    sim.vy += 1500 * dt;
+    let x = b.x + sim.vx * dt;
+    let y = b.y + sim.vy * dt;
+
+    // goal check while falling through the rim
+    const rim = rimCenter();
+    if (!scored && rim && sim.vy > 0) {
+      const cx = x + b.width / 2;
+      const cy = y + b.height / 2;
+      if (Math.abs(cx - rim.x) < 14 && Math.abs(cy - rim.y) < 11) {
+        scored = true;
+        scoreGoal(type);
+        return;
+      }
+    }
+
+    if (y >= floorY) {
+      y = floorY;
+      if (Math.abs(sim.vy) > 90) sim.vy = -Math.abs(sim.vy) * 0.62; // bouncy!
+      else sim.vy = 0;
+      sim.vx *= 0.92;
+    }
+    if (x <= wa.x) { x = wa.x; sim.vx = Math.abs(sim.vx) * 0.75; }
+    if (x >= wa.x + wa.width - b.width) { x = wa.x + wa.width - b.width; sim.vx = -Math.abs(sim.vx) * 0.75; }
+    if (y === floorY) sim.vx *= Math.exp(-dt * 1.3);
+
+    safePos(w, x, y, 'bball');
+    w.webContents.send('ball-motion', { vx: sim.vx, onFloor: y === floorY });
+
+    if (y === floorY && Math.abs(sim.vx) < 12 && Math.abs(sim.vy) < 30) {
+      stopBBallSim(type);
+      settings.props[type].x = Math.round(x);
+      settings.props[type].y = Math.round(y);
+      saveSettings();
+    }
+  }, 16);
+}
+
+// Dancy plays basketball on its own: grab a ball, dribble over, shoot
+function startHoopPlay(force) {
+  if (!propWins.hoop || busyWithChoreo() || !win) return;
+  if (!force && !idleish()) return;
+  const ballType = ['bball', 'bball2'].find((t) => propWins[t] && !bballSims[t]);
+  if (!ballType) return;
+  cancelWander();
+  stopWalk(false);
+  const b = win.getBounds();
+  const bb = propWins[ballType].getBounds();
+  const hb = propWins.hoop.getBounds();
+  const wa = screen.getDisplayMatching(b).workArea;
+  const groundY = wa.y + wa.height - b.height + 4;
+  // stand a free-throw distance to the right of the hoop
+  let shootX = hb.x + hb.width + 55 + Math.random() * 70;
+  shootX = Math.min(shootX, wa.x + wa.width - b.width - 8);
+  const ballSideX = bb.x + bb.width / 2 < b.x + b.width / 2 ? bb.x - b.width + 10 : bb.x + bb.width - 10;
+  if (DEBUG) console.log('[activity] shooting some hoops');
+  choreo = { type: 'hoop-play', timer: null };
+  let carrying = false;
+
+  animateWindows([
+    { // walk to the ball
+      dur: Math.max(300, Math.abs(ballSideX - b.x) / 0.07),
+      begin: () => { if (Math.abs(ballSideX - b.x) > 12) win.webContents.send('walk', { dir: ballSideX > b.x ? 1 : -1 }); },
+      tick: (p) => safePos(win, b.x + (ballSideX - b.x) * p, b.y + (groundY - b.y) * p, 'hoop-walk1'),
+    },
+    { // pick it up
+      dur: 600,
+      begin: () => {
+        win.webContents.send('walk-end');
+        win.webContents.send('act', { type: 'poke', facing: bb.x > b.x ? 1 : -1 });
+        carrying = true;
+      },
+    },
+    { // carry it to the shooting spot
+      dur: Math.max(400, Math.abs(shootX - ballSideX) / 0.06),
+      begin: () => win.webContents.send('act', { type: 'carry', facing: shootX > ballSideX ? 1 : -1 }),
+      tick: (p) => {
+        safePos(win, ballSideX + (shootX - ballSideX) * p, groundY, 'hoop-walk2');
+        if (carrying) attachBallToChar(ballType);
+      },
+    },
+    { // shoot!
+      dur: 1500,
+      begin: () => {
+        win.webContents.send('act', { type: 'shoot', facing: -1 });
+        setTimeout(() => {
+          if (!propWins[ballType] || !win) return;
+          carrying = false;
+          const rim = rimCenter();
+          if (!rim) return;
+          const ballB = propWins[ballType].getBounds();
+          const bx = ballB.x + ballB.width / 2;
+          const by = ballB.y + ballB.height / 2;
+          const make = Math.random() < 0.45; // random shot outcome
+          const err = make ? 0 : (Math.random() < 0.5 ? -1 : 1) * (16 + Math.random() * 20);
+          const T = 0.75;
+          const tx = rim.x + err;
+          const ty = rim.y - 6;
+          const vx = (tx - bx) / T;
+          const vy = (ty - by - 0.5 * 1500 * T * T) / T;
+          startBBallSim(ballType, vx, vy);
+        }, 550);
+      },
+    },
+  ], () => endChoreo());
+}
+
 // ---------- lamp follows the plant ----------
 function lampMisplaced() {
   if (!settings.props.lamp.enabled || !propWins.lamp) return false;
@@ -907,7 +1297,7 @@ function startRelocateLamp() {
     {
       dur: Math.max(400, walkDist / 0.07),
       begin: () => { if (walkDist > 12) win.webContents.send('walk', { dir: standX > b.x ? 1 : -1 }); },
-      tick: (p) => win.setPosition(Math.round(b.x + (standX - b.x) * p), Math.round(b.y + (lampY + lb.height - b.height - b.y) * p)),
+      tick: (p) => safePos(win, b.x + (standX - b.x) * p, b.y + (lampY + lb.height - b.height - b.y) * p, 'lamp-walk'),
     },
     {
       dur: Math.max(900, Math.abs(lampX - lx0) / 0.055),
@@ -915,9 +1305,9 @@ function startRelocateLamp() {
       tick: (p) => {
         const px = lx0 + (lampX - lx0) * p;
         const py = ly0 + (lampY - ly0) * p;
-        lampWin.setPosition(Math.round(px), Math.round(py));
+        safePos(lampWin, px, py, 'lamp-push');
         const cx = pushDir > 0 ? px - b.width - 2 : px + lb.width + 2;
-        win.setPosition(Math.round(cx), Math.round(py + lb.height - b.height));
+        safePos(win, cx, py + lb.height - b.height, 'lamp-pusher');
       },
     },
   ], () => {
@@ -952,9 +1342,15 @@ function pickIdleActivity() {
     { fn: startFollowMouse, weight: 2 },
     { fn: startEdgeClimb, weight: 1.6 },
     { fn: startPeekaboo, weight: 1.4 },
+    { fn: startStrayCat, weight: 1.6 },
   ];
   if (lampMisplaced()) options.push({ fn: startRelocateLamp, weight: 10 });
   if (settings.props.boombox.enabled && propWins.boombox) options.push({ fn: startSitOnBoombox, weight: 1.8 });
+  if (settings.props.bench.enabled && propWins.bench) options.push({ fn: startBenchTime, weight: 3.5 });
+  if (settings.props.hoop.enabled && propWins.hoop) options.push({ fn: () => startHoopPlay(false), weight: 3 });
+  if (settings.props.plant.enabled && propWins.plant && settings.props.plant.stage >= 4) {
+    options.push({ fn: startAdmirePlant, weight: 1.5 });
+  }
   if (settings.props.plant.enabled && propWins.plant) options.push({ fn: () => startTendPlant(false), weight: 3 });
   if (settings.props.ball.enabled && propWins.ball) options.push({ fn: () => startBallPlay(false), weight: 3 });
   if (settings.props.cookies.enabled && propWins.cookies) options.push({ fn: () => startSnack(false), weight: 2 });
@@ -1006,7 +1402,7 @@ function startWander() {
     let p = (Date.now() - t0) / dur;
     if (p > 1) p = 1;
     const ease = p * p * (3 - 2 * p);
-    win.setPosition(Math.round(x0 + (target - x0) * ease), b.y);
+    safePos(win, x0 + (target - x0) * ease, b.y, 'wander');
     if (p >= 1) stopWalk(true);
   }, 16);
 }
@@ -1071,6 +1467,7 @@ if (!gotLock) {
       const p = settings.props[t];
       if (p.enabled && p.x != null && p.y != null) createPropWindow(t, p.x, p.y);
     }
+    if (settings.props.hoop.enabled && propWins.hoop) setTimeout(placeBasketballs, 600);
     scheduleWander();
     screen.on('display-metrics-changed', () => clampToWorkArea());
 
@@ -1122,6 +1519,7 @@ ipcMain.on('drag-start', (e) => {
   }
   const propType = senderPropType(e);
   if (propType === 'ball') { stopBallSim(); ballGame = null; }
+  if (propType === 'bball' || propType === 'bball2') stopBBallSim(propType);
   const b = w.getBounds();
   const cur = screen.getCursorScreenPoint();
   const offX = b.x - cur.x;
@@ -1142,6 +1540,25 @@ ipcMain.on('drag-start', (e) => {
         const bb = hist[hist.length - 1];
         const dt = (bb.t - a.t) / 1000;
         if (dt > 0.01) win.webContents.send('drag-swing', { vx: (bb.x - a.x) / dt });
+      }
+      // carrying the character over a basketball picks it up
+      if (w === win) {
+        if (heldBall) {
+          attachBallToChar(heldBall);
+        } else {
+          const cb = w.getBounds();
+          for (const bt of ['bball', 'bball2']) {
+            if (!propWins[bt] || bballSims[bt]) continue;
+            const ballB = propWins[bt].getBounds();
+            const dx = (cb.x + cb.width / 2) - (ballB.x + ballB.width / 2);
+            const dy = (cb.y + cb.height) - (ballB.y + ballB.height / 2);
+            if (Math.abs(dx) < 34 && Math.abs(dy) < 46) {
+              heldBall = bt;
+              if (DEBUG) console.log(`[hoop] picked up ${bt}`);
+              break;
+            }
+          }
+        }
       }
     }, 10),
   });
@@ -1168,15 +1585,25 @@ ipcMain.on('drag-end', (e) => {
   const speed = Math.hypot(vx, vy);
   const propType = senderPropType(e);
 
-  if (!propType && speed > 800) {
-    // Dancy got flung!
+  if (w === win && speed > 800) {
+    // Dancy got flung! (possibly holding a basketball — the toss sim scores it)
     startCharToss(vx, vy);
     return;
+  }
+  if (w === win && heldBall) {
+    // set down gently: drop the ball right here
+    const dropped = heldBall;
+    heldBall = null;
+    startBBallSim(dropped, vx * 0.3, Math.max(60, vy * 0.3));
   }
   if (propType === 'ball' && speed > 500) {
     ballVel.vx = Math.max(-2000, Math.min(2000, vx));
     ballVel.vy = Math.max(-2000, Math.min(2000, vy));
     startBallSim();
+    return;
+  }
+  if ((propType === 'bball' || propType === 'bball2') && speed > 400) {
+    startBBallSim(propType, Math.max(-2000, Math.min(2000, vx)), Math.max(-2000, Math.min(2000, vy)));
     return;
   }
 
