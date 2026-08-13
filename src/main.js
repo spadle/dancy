@@ -24,7 +24,7 @@ const STYLE_LABELS = {
   sway: 'Sway (classical/chill)',
   robot: 'Robot',
 };
-const CHARACTERS = ['dancy', 'kiwi', 'momo', 'dex', 'bolt', 'mochi', 'moku', 'susu', 'yuna', 'ara', 'hana', 'jina'];
+const CHARACTERS = ['dancy', 'kiwi', 'momo', 'dex', 'bolt', 'mochi', 'moku', 'susu', 'yuna', 'ara'];
 const CHARACTER_LABELS = {
   dancy: 'Dancy (orange blob)',
   kiwi: 'Kiwi (green blob)',
@@ -36,8 +36,6 @@ const CHARACTER_LABELS = {
   susu: 'Susu (soot sprite)',
   yuna: 'Yuna (woman, long hair)',
   ara: 'Ara (woman, ponytail)',
-  hana: 'Hana (photo, office)',
-  jina: 'Jina (photo, casual)',
 };
 const PROP_TYPES = ['plant', 'lamp', 'ball', 'boombox', 'cookies', 'bench', 'hoop', 'bball', 'bball2'];
 // basketballs belong to the hoop and are hidden from the Stuff menu
@@ -808,7 +806,8 @@ function startBenchTime() {
   const pb = propWins.bench.getBounds();
   // seat: somewhere along the bench, character's feet at seat height
   const seatX = Math.round(pb.x + pb.width * (0.22 + Math.random() * 0.35));
-  const seatY = Math.round(pb.y + pb.height * 0.42 - b.height + b.height * 0.2);
+  // bottom of the body (hips, ~84/96 of the window) rests on the seat slats
+  const seatY = Math.round(pb.y + pb.height * 0.42 - b.height * 0.855);
   const sideX = b.x < pb.x ? pb.x - b.width - 2 : pb.x + pb.width + 2;
   const groundY = pb.y + pb.height - b.height;
   const pose = Math.random() < 0.55 ? 'sitread' : 'sit'; // sometimes reads on the bench

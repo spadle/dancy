@@ -26,6 +26,12 @@ const LOCAL_ACTS = [
   { type: 'exercise', min: 8, max: 12, w: 1, morning: 3 },
   { type: 'hum', min: 10, max: 16, w: 1.5 },
   { type: 'dustOff', min: 4, max: 6, w: 1 },
+  { type: 'sneeze', min: 3, max: 3.5, w: 0.8 },
+  { type: 'shadowbox', min: 7, max: 12, w: 1.2, morning: 2 },
+  { type: 'balance', min: 8, max: 14, w: 1.2 },
+  { type: 'daydream', min: 12, max: 22, w: 1.5, night: 1.8 },
+  { type: 'spinTrick', min: 3, max: 3.5, w: 1 },
+  { type: 'moonwalk', min: 7, max: 12, w: 1.2 },
 ];
 
 function pickLocalActivity() {

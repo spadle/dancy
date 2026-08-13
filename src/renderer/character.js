@@ -23,13 +23,14 @@ const DEFAULT_POSE = {
   smile: 0.7,
   armL: 0.45,
   armR: 0.45,
+  turn: 0,       // 0 = facing the viewer, 1 = fully turned to the side (profile hint)
   footLX: 0, footLY: 0,
   footRX: 0, footRY: 0,
 };
 
 const RATES = {
   y: 30, squash: 18, lean: 10, headTilt: 10, bend: 9, faceX: 12, faceY: 16, lookX: 8, lookY: 8,
-  blink: 28, happy: 10, mouth: 14, smile: 8, armL: 11, armR: 11,
+  blink: 28, happy: 10, mouth: 14, smile: 8, armL: 11, armR: 11, turn: 7,
   footLX: 14, footLY: 20, footRX: 14, footRY: 20,
 };
 
@@ -115,73 +116,7 @@ const PRESETS = {
       blush: 'rgba(235,130,110,0.28)',
     },
   },
-  hana: {
-    body: 'photo', dir: 'assets/photo/hana', fallback: 'yuna',
-  },
-  jina: {
-    body: 'photo', dir: 'assets/photo/jina', fallback: 'ara',
-  },
 };
-
-const PHOTO_PART_NAMES = ['head', 'torso', 'armL', 'armR', 'legL', 'legR'];
-const PHOTO_ASSET_CACHE = new Map();
-
-function loadPhotoJson(url) {
-  return fetch(url).then((response) => {
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    return response.json();
-  }).catch((fetchError) => new Promise((resolve, reject) => {
-    // Chromium can reject fetch(file://) while still allowing a same-folder XHR.
-    const request = new XMLHttpRequest();
-    request.overrideMimeType('application/json');
-    request.open('GET', url, true);
-    request.onload = () => {
-      if ((request.status === 0 || (request.status >= 200 && request.status < 300)) && request.responseText) {
-        try { resolve(JSON.parse(request.responseText)); } catch (error) { reject(error); }
-      } else {
-        reject(fetchError);
-      }
-    };
-    request.onerror = () => reject(fetchError);
-    request.send();
-  }));
-}
-
-function loadPhotoImage(url) {
-  return new Promise((resolve, reject) => {
-    const image = new Image();
-    image.decoding = 'async';
-    image.onload = () => resolve(image);
-    image.onerror = () => reject(new Error(`Could not load ${url}`));
-    image.src = url;
-  });
-}
-
-function getPhotoAssets(presetName) {
-  if (PHOTO_ASSET_CACHE.has(presetName)) return PHOTO_ASSET_CACHE.get(presetName);
-  const preset = PRESETS[presetName];
-  const record = { state: 'loading', meta: null, parts: null, error: null, promise: null };
-  PHOTO_ASSET_CACHE.set(presetName, record);
-  const baseUrl = new URL(`${preset.dir}/`, document.baseURI);
-  record.promise = loadPhotoJson(new URL('meta.json', baseUrl).href)
-    .then(async (meta) => {
-      const entries = await Promise.all(PHOTO_PART_NAMES.map(async (partName) => {
-        const image = await loadPhotoImage(new URL(meta[partName].file, baseUrl).href);
-        return [partName, image];
-      }));
-      record.meta = meta;
-      record.parts = Object.fromEntries(entries);
-      record.state = 'ready';
-      return record;
-    })
-    .catch((error) => {
-      record.state = 'failed';
-      record.error = error;
-      console.error(`[photo:${presetName}] ${error.message}`);
-      return record;
-    });
-  return record;
-}
 
 function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 function lerp(a, b, t) { return a + (b - a) * t; }
@@ -203,7 +138,6 @@ class Character {
     this.t = 0;
     this.preset = PRESETS.dancy;
     this.presetName = 'dancy';
-    this.photoAssets = null;
 
     this.pulse = 0;
     this.beatIndex = 0;
@@ -268,7 +202,6 @@ class Character {
     if (PRESETS[name] && name !== this.presetName) {
       this.presetName = name;
       this.preset = PRESETS[name];
-      this.photoAssets = this.preset.body === 'photo' ? getPhotoAssets(name) : null;
     }
   }
 
@@ -314,7 +247,7 @@ class Character {
 
   hitTest(x, y) {
     const u = this.u;
-    const tall = this.preset.body === 'human' || this.preset.body === 'adult' || this.preset.body === 'photo';
+    const tall = this.preset.body === 'human' || this.preset.body === 'adult';
     const cx = 48 * u;
     const cy = (tall ? 58 - this.pose.y : 62 - this.pose.y) * u;
     const rx = (tall ? 26 : 30) * u;
@@ -378,6 +311,12 @@ class Character {
       case 'phone': this.bPhone(tp, t, dt); break;
       case 'exercise': this.bExercise(tp, t); break;
       case 'hum': this.bHum(tp, t); break;
+      case 'sneeze': this.bSneeze(tp, t); break;
+      case 'shadowbox': this.bShadowbox(tp, t); break;
+      case 'balance': this.bBalance(tp, t); break;
+      case 'daydream': this.bDaydream(tp, t); break;
+      case 'spinTrick': this.bSpinTrick(tp, t); break;
+      case 'moonwalk': this.bMoonwalk(tp, t); break;
       case 'dustOff': this.bDustOff(tp, t); break;
       case 'wipeSweat': this.bWipeSweat(tp, t); break;
       case 'read': this.bRead(tp, t, dt); break;
@@ -543,8 +482,9 @@ class Character {
     const s = Math.sin(ph * Math.PI * 2);
     tp.y = 1.6 * Math.abs(s);
     tp.lean = 0.07;
-    tp.faceX = 2.2;
-    tp.lookX = 3;
+    tp.turn = 0.8;   // side profile while on the move
+    tp.faceX = 6;
+    tp.lookX = 3.5;
     tp.mouth = 0.15;
     tp.footLY = -Math.max(0, s) * 3;
     tp.footRY = -Math.max(0, -s) * 3;
@@ -559,8 +499,9 @@ class Character {
     const s = Math.sin(ph * Math.PI * 2);
     tp.y = 1.3 * Math.abs(s);
     tp.lean = 0.11;
-    tp.faceX = 2.5;
-    tp.lookX = 3;
+    tp.turn = 0.6;
+    tp.faceX = 5;
+    tp.lookX = 3.5;
     tp.lookY = 1;
     tp.mouth = 0.12;
     tp.smile = 0.4;
@@ -692,7 +633,8 @@ class Character {
     tp.lean = 0.17;
     tp.bend = 0.1;
     tp.headTilt = 0.08;
-    tp.faceX = 3;
+    tp.turn = 0.85;
+    tp.faceX = 6.5;
     tp.lookX = 3.5;
     tp.mouth = 0.45;
     tp.happy = 1;
@@ -825,6 +767,123 @@ class Character {
     if (Math.random() < 0.012) this.spawnNote();
   }
 
+  bSneeze(tp, t) {
+    // ah... ah... CHOO!
+    const bt = this.behaviorT;
+    if (bt < 1.6) {
+      const p = bt / 1.6;
+      tp.headTilt = -0.12 * p;
+      tp.faceY = -2 * p;
+      tp.blink = p > 0.6 ? 0.6 : 0;
+      tp.mouth = 0.2 + p * 0.35;
+      tp.squash = -0.05 * p; // inhaling
+    } else if (bt < 2.0) {
+      tp.headTilt = 0.3;
+      tp.bend = 0.25;
+      tp.faceY = 5;
+      tp.blink = 1;
+      tp.mouth = 0.6;
+      tp.squash = 0.14;
+      if (bt < 1.72 && Math.random() < 0.4) {
+        this.spawnParticle('·', '#bcd8f0', { x: 62, y: 60 - this.pose.y, vy: 24, life: 0.5, size: 8 });
+      }
+    } else {
+      const p = clamp((bt - 2.0) / 0.8, 0, 1);
+      tp.headTilt = 0.3 * (1 - p);
+      tp.bend = 0.25 * (1 - p);
+      tp.blink = 0.4;
+      tp.mouth = 0.1;
+      tp.smile = 0.4; // sheepish
+    }
+  }
+
+  bShadowbox(tp, t) {
+    // one-two! one-two!
+    const ph = t * 3.2;
+    const cycle = Math.floor(ph) % 2;
+    const f = ph % 1;
+    const jab = f < 0.3 ? Math.sin((f / 0.3) * Math.PI) : 0;
+    tp.turn = 0.5;
+    tp.faceX = 4;
+    tp.lookX = 3.5;
+    tp.lean = 0.06 + jab * 0.06;
+    tp.squash = 0.04 * Math.sin(t * 9);
+    if (cycle === 0) { tp.armR = 1.5 + jab * 0.9; tp.armL = 1.2; }
+    else { tp.armL = 1.5 + jab * 0.9; tp.armR = 1.2; }
+    tp.footLY = -Math.abs(Math.sin(t * 6)) * 1.5;
+    tp.footRY = -Math.abs(Math.cos(t * 6)) * 1.5;
+    tp.mouth = 0.25;
+    tp.blink = 0.3;
+  }
+
+  bBalance(tp, t) {
+    // one-legged flamingo balance, arms out, the odd wobble
+    const wobble = Math.sin(t * 2.7) * 0.05 + Math.sin(t * 7.3) * 0.02;
+    tp.lean = wobble;
+    tp.armL = 1.55 + wobble * 3;
+    tp.armR = 1.55 - wobble * 3;
+    tp.footRY = -7;
+    tp.footRX = 3;
+    tp.mouth = 0.12;
+    tp.blink = 0.2;
+    tp.lookY = -1;
+    tp.headTilt = -wobble * 0.8;
+  }
+
+  bDaydream(tp, t) {
+    // staring into the middle distance, thinking of... snacks?
+    tp.blink = 0.55;
+    tp.lookX = 2.5;
+    tp.lookY = -2;
+    tp.headTilt = 0.09;
+    tp.squash = 0.03 * Math.sin(t * 1.2);
+    tp.smile = 0.5;
+    tp.mouth = 0.08;
+    tp.armL = 0.3; tp.armR = 0.3;
+    if (Math.random() < 0.004) {
+      this.spawnParticle(Math.random() < 0.5 ? '♥' : '♪', '#d9c8f0', { life: 1.6 });
+    }
+  }
+
+  bSpinTrick(tp, t) {
+    // a quick pirouette, stuck landing, ta-da!
+    const bt = this.behaviorT;
+    if (bt < 1.2) {
+      const p = bt / 1.2;
+      tp.lean = Math.sin(p * Math.PI * 4) * 0.5; // two quick turns
+      tp.turn = Math.abs(Math.sin(p * Math.PI * 4)) * 0.9;
+      tp.y = 3 * Math.sin(p * Math.PI);
+      tp.armL = 2.2; tp.armR = 2.2;
+      tp.blink = 1;
+    } else {
+      tp.armL = 2.6; tp.armR = 2.6; // ta-da!
+      tp.happy = 1;
+      tp.mouth = 0.4;
+      tp.smile = 1;
+      tp.y = 0;
+    }
+  }
+
+  bMoonwalk(tp, t) {
+    // gliding backwards in place, heel-toe heel-toe
+    const ph = t * 2.2;
+    const s = Math.sin(ph * Math.PI * 2);
+    tp.turn = 0.8;
+    tp.faceX = 5.5;
+    tp.lookX = 3;
+    tp.lean = -0.09; // leaning back
+    tp.footLX = -3 * Math.max(0, s);
+    tp.footRX = -3 * Math.max(0, -s);
+    tp.footLY = -Math.max(0, -s) * 2;
+    tp.footRY = -Math.max(0, s) * 2;
+    tp.armL = 0.4 + 0.2 * s;
+    tp.armR = 0.4 - 0.2 * s;
+    tp.blink = 0.4;
+    tp.smile = 0.8;
+    tp.headTilt = -0.06;
+    if (Math.random() < 0.01) this.spawnNote();
+  }
+
   bDustOff(tp, t) {
     // patting the dust off
     const ph = t * 5;
@@ -878,7 +937,8 @@ class Character {
     const ph = t * 3;
     const s = Math.sin(ph * Math.PI * 2);
     tp.lean = 0.13;
-    tp.faceX = 2.5;
+    tp.turn = 0.6;
+    tp.faceX = 5;
     tp.faceY = -2.5;                 // eyes on the summit
     tp.lookX = 2;
     tp.lookY = -3;
@@ -894,13 +954,13 @@ class Character {
   }
 
   bSit(tp, t) {
-    // perched up somewhere comfy, legs swinging
+    // perched up somewhere comfy, legs dangling over the edge
     tp.squash = 0.1;
     tp.armL = 0.25; tp.armR = 0.25;
-    tp.footLY = -6 + Math.sin(t * 2.6) * 2.2;
-    tp.footRY = -6 - Math.sin(t * 2.6) * 2.2;
-    tp.footLX = 1.5;
-    tp.footRX = 1.5;
+    tp.footLY = 1.5 + Math.sin(t * 2.6) * 2.2;
+    tp.footRY = 1.5 - Math.sin(t * 2.6) * 2.2;
+    tp.footLX = 3;
+    tp.footRX = 3;
     tp.smile = 0.9;
     tp.mouth = 0.1;
     tp.blink = 0.2;
@@ -1110,14 +1170,13 @@ class Character {
     g.translate(48, 0); g.scale(this.facing, 1); g.translate(-48, 0);
     g.translate(48, groundY - lift);
     g.rotate(p.lean);
-    g.scale(1 + p.squash, 1 - p.squash);
+    g.scale((1 + p.squash) * (1 - clamp(p.turn, 0, 1) * 0.24), 1 - p.squash);
     g.translate(-48, -(groundY - lift));
     const oy = -lift;
 
     switch (this.preset.body) {
       case 'human': this.drawHuman(g, oy, p); break;
       case 'adult': this.drawAdult(g, oy, p); break;
-      case 'photo': this.drawPhoto(g, oy, p); break;
       case 'robot': this.drawRobot(g, oy, p); break;
       case 'cat': this.drawCat(g, oy, p); break;
       case 'forest': this.drawForest(g, oy, p); break;
@@ -1135,94 +1194,6 @@ class Character {
     this.drawParticles(g);
     if (this.question > 0) this.drawBubble(g, lift, '?', this.question);
     if (this.exclaim > 0) { this.exclaim -= 1 / 60; this.drawBubble(g, lift, '!', this.exclaim); }
-  }
-
-  // ===== photo body =====
-  drawPhoto(g, oy, p) {
-    const assets = this.photoAssets || getPhotoAssets(this.presetName);
-    this.photoAssets = assets;
-    if (assets.state === 'loading') {
-      this.drawPhotoFallback(g, oy, p, 'dancy', 'drawBlob');
-      return;
-    }
-    if (assets.state !== 'ready') {
-      const fallbackName = this.preset.fallback || 'yuna';
-      this.drawPhotoFallback(g, oy, p, fallbackName, 'drawAdult');
-      return;
-    }
-
-    const meta = assets.meta;
-    for (const [partName, dx, dy] of [
-      ['legL', p.footLX, p.footLY],
-      ['legR', p.footRX, p.footRY],
-    ]) {
-      const spec = meta[partName];
-      const length = spec.lengthGrid || 48;
-      const targetLength = Math.max(4, length + dy);
-      const angle = -Math.atan2(dx, targetLength);
-      const stretch = clamp(Math.hypot(dx, targetLength) / length, 0.82, 1.18);
-      g.save();
-      g.translate(spec.hipGridX, spec.hipGridY + oy);
-      g.rotate(angle);
-      g.scale(1, stretch);
-      this.drawPhotoPart(g, assets, partName);
-      g.restore();
-    }
-
-    const waist = meta.torso;
-    g.save();
-    g.translate(waist.gridX, waist.gridY + oy);
-    g.rotate(p.bend);
-    g.translate(-waist.gridX, -(waist.gridY + oy));
-
-    this.drawPhotoPartAt(g, assets, 'torso', oy);
-
-    for (const [partName, side, angle] of [
-      ['armL', -1, p.armL],
-      ['armR', 1, p.armR],
-    ]) {
-      const spec = meta[partName];
-      g.save();
-      g.translate(spec.shoulderGridX, spec.shoulderGridY + oy);
-      g.rotate(-side * angle);
-      this.drawPhotoPart(g, assets, partName);
-      g.restore();
-    }
-
-    const head = meta.head;
-    g.save();
-    g.translate(head.gridX + p.faceX * 0.12, head.gridY + oy + p.faceY * 0.12);
-    g.rotate(p.headTilt);
-    this.drawPhotoPart(g, assets, 'head');
-    g.restore();
-    g.restore();
-  }
-
-  drawPhotoPartAt(g, assets, partName, oy) {
-    const spec = assets.meta[partName];
-    g.save();
-    g.translate(spec.gridX, spec.gridY + oy);
-    this.drawPhotoPart(g, assets, partName);
-    g.restore();
-  }
-
-  drawPhotoPart(g, assets, partName) {
-    const spec = assets.meta[partName];
-    const image = assets.parts[partName];
-    const scale = assets.meta.scale;
-    g.drawImage(
-      image,
-      -spec.anchorX / scale,
-      -spec.anchorY / scale,
-      image.naturalWidth / scale,
-      image.naturalHeight / scale,
-    );
-  }
-
-  drawPhotoFallback(g, oy, p, presetName, rendererName) {
-    const currentPreset = this.preset;
-    this.preset = PRESETS[presetName];
-    try { this[rendererName](g, oy, p); } finally { this.preset = currentPreset; }
   }
 
   // ===== blob =====
@@ -2908,33 +2879,11 @@ function shade(hex, amt) {
 }
 
 // 32px tray icon of the current character's head
-function drawTrayIcon(canvas, presetName, onPhotoReady) {
+function drawTrayIcon(canvas, presetName) {
   const preset = PRESETS[presetName] || PRESETS.dancy;
   const g = canvas.getContext('2d');
   g.clearRect(0, 0, 32, 32);
   g.lineCap = 'round';
-
-  if (preset.body === 'photo') {
-    const assets = getPhotoAssets(presetName);
-    if (assets.state === 'ready') {
-      const image = assets.parts.head;
-      const fit = Math.min(30 / image.naturalWidth, 30 / image.naturalHeight);
-      const width = image.naturalWidth * fit;
-      const height = image.naturalHeight * fit;
-      g.drawImage(image, (32 - width) / 2, (32 - height) / 2, width, height);
-    } else {
-      drawTrayIcon(canvas, preset.fallback || 'yuna');
-      if (assets.state === 'loading' && onPhotoReady) {
-        assets.promise.then(() => {
-          if (assets.state === 'ready') {
-            drawTrayIcon(canvas, presetName);
-            onPhotoReady();
-          }
-        });
-      }
-    }
-    return;
-  }
 
   const C = preset.colors;
 
