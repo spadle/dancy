@@ -19,10 +19,16 @@
     "productName": "Dancy",
     "files": [
       "src/**/*",
-      "package.json"
+      "package.json",
+      "!src/**/*.md",
+      "!src/renderer/assets/photo/*/source-alpha.png"
     ],
     "win": {
       "target": "portable"
-    }
+    },
+    "compression": "maximum",
+    "electronLanguages": [
+      "en-US"
+    ]
   }
 }
