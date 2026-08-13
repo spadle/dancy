@@ -1,4 +1,11 @@
 node_modules/
 dist/
 *.log
+<<<<<<< HEAD
 .playwright-mcp/
+=======
+.photoreal-verify-profile/
+probe/parts-preview.png
+scripts/__pycache__/
+shot-*-live.png
+>>>>>>> spadle/photoreal

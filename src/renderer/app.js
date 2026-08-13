@@ -307,8 +307,9 @@ document.addEventListener('mouseleave', () => {
 function makeTrayIcon() {
   const c = document.createElement('canvas');
   c.width = 32; c.height = 32;
-  drawTrayIcon(c, settings.character);
-  window.dancy.send('tray-icon', c.toDataURL('image/png'));
+  const send = () => window.dancy.send('tray-icon', c.toDataURL('image/png'));
+  drawTrayIcon(c, settings.character, send);
+  send();
 }
 
 makeTrayIcon();

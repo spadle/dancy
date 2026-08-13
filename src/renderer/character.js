@@ -115,7 +115,73 @@ const PRESETS = {
       blush: 'rgba(235,130,110,0.28)',
     },
   },
+  hana: {
+    body: 'photo', dir: 'assets/photo/hana', fallback: 'yuna',
+  },
+  jina: {
+    body: 'photo', dir: 'assets/photo/jina', fallback: 'ara',
+  },
 };
+
+const PHOTO_PART_NAMES = ['head', 'torso', 'armL', 'armR', 'legL', 'legR'];
+const PHOTO_ASSET_CACHE = new Map();
+
+function loadPhotoJson(url) {
+  return fetch(url).then((response) => {
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return response.json();
+  }).catch((fetchError) => new Promise((resolve, reject) => {
+    // Chromium can reject fetch(file://) while still allowing a same-folder XHR.
+    const request = new XMLHttpRequest();
+    request.overrideMimeType('application/json');
+    request.open('GET', url, true);
+    request.onload = () => {
+      if ((request.status === 0 || (request.status >= 200 && request.status < 300)) && request.responseText) {
+        try { resolve(JSON.parse(request.responseText)); } catch (error) { reject(error); }
+      } else {
+        reject(fetchError);
+      }
+    };
+    request.onerror = () => reject(fetchError);
+    request.send();
+  }));
+}
+
+function loadPhotoImage(url) {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.decoding = 'async';
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error(`Could not load ${url}`));
+    image.src = url;
+  });
+}
+
+function getPhotoAssets(presetName) {
+  if (PHOTO_ASSET_CACHE.has(presetName)) return PHOTO_ASSET_CACHE.get(presetName);
+  const preset = PRESETS[presetName];
+  const record = { state: 'loading', meta: null, parts: null, error: null, promise: null };
+  PHOTO_ASSET_CACHE.set(presetName, record);
+  const baseUrl = new URL(`${preset.dir}/`, document.baseURI);
+  record.promise = loadPhotoJson(new URL('meta.json', baseUrl).href)
+    .then(async (meta) => {
+      const entries = await Promise.all(PHOTO_PART_NAMES.map(async (partName) => {
+        const image = await loadPhotoImage(new URL(meta[partName].file, baseUrl).href);
+        return [partName, image];
+      }));
+      record.meta = meta;
+      record.parts = Object.fromEntries(entries);
+      record.state = 'ready';
+      return record;
+    })
+    .catch((error) => {
+      record.state = 'failed';
+      record.error = error;
+      console.error(`[photo:${presetName}] ${error.message}`);
+      return record;
+    });
+  return record;
+}
 
 function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 function lerp(a, b, t) { return a + (b - a) * t; }
@@ -137,6 +203,7 @@ class Character {
     this.t = 0;
     this.preset = PRESETS.dancy;
     this.presetName = 'dancy';
+    this.photoAssets = null;
 
     this.pulse = 0;
     this.beatIndex = 0;
@@ -201,6 +268,7 @@ class Character {
     if (PRESETS[name] && name !== this.presetName) {
       this.presetName = name;
       this.preset = PRESETS[name];
+      this.photoAssets = this.preset.body === 'photo' ? getPhotoAssets(name) : null;
     }
   }
 
@@ -246,7 +314,7 @@ class Character {
 
   hitTest(x, y) {
     const u = this.u;
-    const tall = this.preset.body === 'human' || this.preset.body === 'adult';
+    const tall = this.preset.body === 'human' || this.preset.body === 'adult' || this.preset.body === 'photo';
     const cx = 48 * u;
     const cy = (tall ? 58 - this.pose.y : 62 - this.pose.y) * u;
     const rx = (tall ? 26 : 30) * u;
@@ -1049,6 +1117,7 @@ class Character {
     switch (this.preset.body) {
       case 'human': this.drawHuman(g, oy, p); break;
       case 'adult': this.drawAdult(g, oy, p); break;
+      case 'photo': this.drawPhoto(g, oy, p); break;
       case 'robot': this.drawRobot(g, oy, p); break;
       case 'cat': this.drawCat(g, oy, p); break;
       case 'forest': this.drawForest(g, oy, p); break;
@@ -1066,6 +1135,94 @@ class Character {
     this.drawParticles(g);
     if (this.question > 0) this.drawBubble(g, lift, '?', this.question);
     if (this.exclaim > 0) { this.exclaim -= 1 / 60; this.drawBubble(g, lift, '!', this.exclaim); }
+  }
+
+  // ===== photo body =====
+  drawPhoto(g, oy, p) {
+    const assets = this.photoAssets || getPhotoAssets(this.presetName);
+    this.photoAssets = assets;
+    if (assets.state === 'loading') {
+      this.drawPhotoFallback(g, oy, p, 'dancy', 'drawBlob');
+      return;
+    }
+    if (assets.state !== 'ready') {
+      const fallbackName = this.preset.fallback || 'yuna';
+      this.drawPhotoFallback(g, oy, p, fallbackName, 'drawAdult');
+      return;
+    }
+
+    const meta = assets.meta;
+    for (const [partName, dx, dy] of [
+      ['legL', p.footLX, p.footLY],
+      ['legR', p.footRX, p.footRY],
+    ]) {
+      const spec = meta[partName];
+      const length = spec.lengthGrid || 48;
+      const targetLength = Math.max(4, length + dy);
+      const angle = -Math.atan2(dx, targetLength);
+      const stretch = clamp(Math.hypot(dx, targetLength) / length, 0.82, 1.18);
+      g.save();
+      g.translate(spec.hipGridX, spec.hipGridY + oy);
+      g.rotate(angle);
+      g.scale(1, stretch);
+      this.drawPhotoPart(g, assets, partName);
+      g.restore();
+    }
+
+    const waist = meta.torso;
+    g.save();
+    g.translate(waist.gridX, waist.gridY + oy);
+    g.rotate(p.bend);
+    g.translate(-waist.gridX, -(waist.gridY + oy));
+
+    this.drawPhotoPartAt(g, assets, 'torso', oy);
+
+    for (const [partName, side, angle] of [
+      ['armL', -1, p.armL],
+      ['armR', 1, p.armR],
+    ]) {
+      const spec = meta[partName];
+      g.save();
+      g.translate(spec.shoulderGridX, spec.shoulderGridY + oy);
+      g.rotate(-side * angle);
+      this.drawPhotoPart(g, assets, partName);
+      g.restore();
+    }
+
+    const head = meta.head;
+    g.save();
+    g.translate(head.gridX + p.faceX * 0.12, head.gridY + oy + p.faceY * 0.12);
+    g.rotate(p.headTilt);
+    this.drawPhotoPart(g, assets, 'head');
+    g.restore();
+    g.restore();
+  }
+
+  drawPhotoPartAt(g, assets, partName, oy) {
+    const spec = assets.meta[partName];
+    g.save();
+    g.translate(spec.gridX, spec.gridY + oy);
+    this.drawPhotoPart(g, assets, partName);
+    g.restore();
+  }
+
+  drawPhotoPart(g, assets, partName) {
+    const spec = assets.meta[partName];
+    const image = assets.parts[partName];
+    const scale = assets.meta.scale;
+    g.drawImage(
+      image,
+      -spec.anchorX / scale,
+      -spec.anchorY / scale,
+      image.naturalWidth / scale,
+      image.naturalHeight / scale,
+    );
+  }
+
+  drawPhotoFallback(g, oy, p, presetName, rendererName) {
+    const currentPreset = this.preset;
+    this.preset = PRESETS[presetName];
+    try { this[rendererName](g, oy, p); } finally { this.preset = currentPreset; }
   }
 
   // ===== blob =====
@@ -2751,12 +2908,35 @@ function shade(hex, amt) {
 }
 
 // 32px tray icon of the current character's head
-function drawTrayIcon(canvas, presetName) {
+function drawTrayIcon(canvas, presetName, onPhotoReady) {
   const preset = PRESETS[presetName] || PRESETS.dancy;
-  const C = preset.colors;
   const g = canvas.getContext('2d');
   g.clearRect(0, 0, 32, 32);
   g.lineCap = 'round';
+
+  if (preset.body === 'photo') {
+    const assets = getPhotoAssets(presetName);
+    if (assets.state === 'ready') {
+      const image = assets.parts.head;
+      const fit = Math.min(30 / image.naturalWidth, 30 / image.naturalHeight);
+      const width = image.naturalWidth * fit;
+      const height = image.naturalHeight * fit;
+      g.drawImage(image, (32 - width) / 2, (32 - height) / 2, width, height);
+    } else {
+      drawTrayIcon(canvas, preset.fallback || 'yuna');
+      if (assets.state === 'loading' && onPhotoReady) {
+        assets.promise.then(() => {
+          if (assets.state === 'ready') {
+            drawTrayIcon(canvas, presetName);
+            onPhotoReady();
+          }
+        });
+      }
+    }
+    return;
+  }
+
+  const C = preset.colors;
 
   const face = () => {
     for (const s of [-1, 1]) {
