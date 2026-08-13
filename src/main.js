@@ -41,7 +41,7 @@ const PROP_TYPES = ['plant', 'lamp', 'ball', 'boombox', 'cookies', 'bench', 'hoo
 // basketballs belong to the hoop and are hidden from the Stuff menu
 const MENU_PROPS = ['plant', 'lamp', 'ball', 'boombox', 'cookies', 'bench', 'hoop'];
 // rim center relative to the hoop window (must match the drawing in prop.js)
-const RIM_OFF = { x: 0.70, y: 0.394 };
+const RIM_OFF = { x: 0.74, y: 0.3125 };
 const PROP_LABELS = {
   plant: 'Plant pot',
   lamp: 'Light stand',
@@ -267,6 +267,10 @@ function buildMenuTemplate(fromTray) {
       label: win && win.isVisible() ? 'Hide Dancy' : 'Show Dancy',
       click: () => { if (!win) return; win.isVisible() ? hideAll() : showAll(); refreshTrayMenu(); },
     });
+    template.push({
+      label: 'Bring Dancy back here',
+      click: () => bringBack(),
+    });
   } else {
     template.push({ label: 'Hide (bring back from tray)', click: () => { hideAll(); refreshTrayMenu(); } });
   }
@@ -311,6 +315,24 @@ function buildPropMenu(type) {
   items.push({ type: 'separator' });
   items.push({ label: 'Put away', click: () => toggleProp(type) });
   return items;
+}
+
+// rescue: character (or props) wandered off every visible screen
+function bringBack() {
+  if (!win) return;
+  endChoreo();
+  stopWalk(false);
+  clearInterval(tossTimer);
+  tossTimer = null;
+  const wa = screen.getPrimaryDisplay().workArea;
+  const b = win.getBounds();
+  safePos(win, wa.x + wa.width - b.width - 64, wa.y + wa.height - b.height - 6, 'bring-back');
+  showAll();
+  for (const t of PROP_TYPES) if (propWins[t]) clampToWorkArea(propWins[t]);
+  if (win) win.webContents.send('act', { type: 'wave' });
+  setTimeout(() => { if (win && !busyWithChoreo()) win.webContents.send('act', { type: 'none' }); }, 2000);
+  scheduleWander();
+  refreshTrayMenu();
 }
 
 function hideAll() {
@@ -443,6 +465,7 @@ function endChoreo() {
 }
 
 function animateWindows(steps, done) {
+  if (win) win.moveTop(); // the character acts in front of its props
   let idx = -1;
   let t0 = 0;
   const next = () => {
@@ -1522,7 +1545,8 @@ ipcMain.on('context-menu', (e) => {
   const w = senderWindow(e);
   const propType = senderPropType(e);
   const template = propType ? buildPropMenu(propType) : buildMenuTemplate(false);
-  Menu.buildFromTemplate(template).popup({ window: w });
+  const menu = Menu.buildFromTemplate(template);
+  menu.popup({ window: w, callback: () => { if (propType && win) win.moveTop(); } });
 });
 
 ipcMain.on('drag-start', (e) => {
@@ -1628,6 +1652,7 @@ ipcMain.on('drag-end', (e) => {
 
   clampToWorkArea(w);
   if (propType) {
+    if (win) win.moveTop(); // clicking a prop raised it above the character
     const b = w.getBounds();
     settings.props[propType].x = b.x;
     settings.props[propType].y = b.y;

@@ -607,25 +607,26 @@ window.dancy.on('goal', () => {
 
 function drawHoop() {
   const u = W / 100;
-  const rimCX = 70 * u, rimCY = 63 * u; // must match RIM_OFF in main.js
+  // rim protrudes from the FRONT (right face) of the backboard, court-side
+  const rimCX = 74 * u, rimCY = 50 * u; // must match RIM_OFF in main.js
+  const bbX = 22 * u, bbY = 10 * u, bbW = 40 * u, bbH = 46 * u;
 
-  groundShadow(50 * u, H - 2 * u, 34 * u);
+  groundShadow(40 * u, H - 2 * u, 32 * u);
 
-  // pole + base
+  // pole + base + arm up to the backboard's back
   g.strokeStyle = '#5a616e';
   g.lineWidth = 6 * u;
   g.beginPath();
-  g.moveTo(16 * u, H - 4 * u);
-  g.lineTo(16 * u, 20 * u);
-  g.quadraticCurveTo(16 * u, 12 * u, 28 * u, 12 * u);
-  g.lineTo(38 * u, 12 * u);
+  g.moveTo(12 * u, H - 4 * u);
+  g.lineTo(12 * u, 26 * u);
+  g.quadraticCurveTo(12 * u, 20 * u, 18 * u, 20 * u);
+  g.lineTo(bbX + 2 * u, 20 * u);
   g.stroke();
   g.fillStyle = '#4a5058';
-  rr(4 * u, H - 8 * u, 26 * u, 6 * u, 2 * u);
+  rr(2 * u, H - 8 * u, 22 * u, 6 * u, 2 * u);
   g.fill();
 
-  // backboard
-  const bbX = 34 * u, bbY = 8 * u, bbW = 58 * u, bbH = 44 * u;
+  // backboard (portrait, pole side)
   const flash = goalTimer > 0 ? 0.5 + Math.sin(t * 20) * 0.15 : 0;
   g.fillStyle = 'rgba(240,244,248,0.95)';
   rr(bbX, bbY, bbW, bbH, 3 * u);
@@ -633,54 +634,56 @@ function drawHoop() {
   g.strokeStyle = goalTimer > 0 ? `rgba(230,60,60,${0.8 + flash * 0.2})` : '#8b95a3';
   g.lineWidth = 2 * u;
   g.stroke();
-  // shooter square
+  // shooter square, low on the board just above rim height
   g.strokeStyle = '#c04a3e';
   g.lineWidth = 1.6 * u;
-  g.strokeRect(rimCX - 9 * u, bbY + 20 * u, 18 * u, 14 * u);
+  g.strokeRect(bbX + bbW - 16 * u, rimCY - 16 * u, 13 * u, 13 * u);
 
   // GOAL! on the backboard
   if (goalTimer > 0) {
     g.save();
     g.globalAlpha = Math.min(1, goalTimer / 0.3);
     g.fillStyle = '#e03c3c';
-    g.font = `bold ${Math.round(15 * u)}px "Segoe UI", sans-serif`;
+    g.font = `bold ${Math.round(12 * u)}px "Segoe UI", sans-serif`;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.shadowColor = 'rgba(224,60,60,0.7)';
     g.shadowBlur = 6 * u;
-    g.fillText('GOAL!', bbX + bbW / 2, bbY + 13 * u + Math.sin(t * 14) * 1.2 * u);
+    g.fillText('GOAL!', bbX + bbW / 2, bbY + 12 * u + Math.sin(t * 14) * 1.2 * u);
     g.restore();
   }
 
-  // rim
-  g.strokeStyle = goalTimer > 0 ? '#ff8438' : '#e8622e';
-  g.lineWidth = 3.2 * u;
+  // bracket from the board's front face out to the rim
+  g.strokeStyle = '#b8502a';
+  g.lineWidth = 2.4 * u;
   g.beginPath();
-  g.moveTo(rimCX - 13 * u, rimCY);
-  g.lineTo(rimCX + 13 * u, rimCY);
-  g.stroke();
-  // rim-to-board bracket
-  g.lineWidth = 2 * u;
-  g.beginPath();
-  g.moveTo(rimCX - 13 * u, rimCY);
-  g.lineTo(bbX + 4 * u, rimCY - 5 * u);
+  g.moveTo(bbX + bbW, rimCY - 1.5 * u);
+  g.lineTo(rimCX - 11 * u, rimCY);
   g.stroke();
 
-  // net (criss-cross)
+  // rim: side-view ellipse hanging in front of the board
+  g.strokeStyle = goalTimer > 0 ? '#ff8438' : '#e8622e';
+  g.lineWidth = 3 * u;
+  g.beginPath();
+  g.ellipse(rimCX, rimCY, 12 * u, 2.6 * u, 0, 0, Math.PI * 2);
+  g.stroke();
+
+  // net hanging from the rim (criss-cross, tapering)
   g.strokeStyle = 'rgba(235,238,242,0.85)';
   g.lineWidth = 1 * u;
-  const netTop = rimCY + 1 * u, netBot = rimCY + 20 * u;
+  const netTop = rimCY + 2.4 * u, netBot = rimCY + 20 * u;
   for (let i = 0; i <= 4; i++) {
-    const fx = rimCX - 12 * u + i * 6 * u;
-    const bx2 = rimCX - 7 * u + i * 3.5 * u;
+    const fx = rimCX - 11 * u + i * 5.5 * u;
+    const bx2 = rimCX - 6.5 * u + i * 3.25 * u;
     g.beginPath();
     g.moveTo(fx, netTop);
-    g.quadraticCurveTo((fx + bx2) / 2 + 2 * u, (netTop + netBot) / 2, bx2, netBot);
+    g.quadraticCurveTo((fx + bx2) / 2 + 1.5 * u, (netTop + netBot) / 2, bx2, netBot);
     g.stroke();
+    const fx2 = rimCX + 11 * u - i * 5.5 * u;
+    const bx3 = rimCX + 6.5 * u - i * 3.25 * u;
     g.beginPath();
-    g.moveTo(rimCX + 12 * u - i * 6 * u, netTop);
-    g.quadraticCurveTo((rimCX + 12 * u - i * 6 * u + rimCX + 7 * u - i * 3.5 * u) / 2 - 2 * u,
-      (netTop + netBot) / 2, rimCX + 7 * u - i * 3.5 * u, netBot);
+    g.moveTo(fx2, netTop);
+    g.quadraticCurveTo((fx2 + bx3) / 2 - 1.5 * u, (netTop + netBot) / 2, bx3, netBot);
     g.stroke();
   }
 }
