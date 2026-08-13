@@ -356,6 +356,7 @@ function toggleProp(type) {
         if (propWins[bt]) propWins[bt].close();
       }
       heldBall = null;
+      setHolding(false);
       saveSettings();
     }
     if (propWins[type]) propWins[type].close();
@@ -398,9 +399,13 @@ function toggleBoombox() {
   sendPropState('boombox');
 }
 
-// preferred spot for a prop: the lamp wants to stand beside the plant
+// preferred spot for a prop: the lamp wants to stand beside the plant,
+// the hoop belongs at the left edge of the screen (rim points inward)
 function propTargetSpot(type, charBounds, wa) {
   const { w: pw, h: ph } = PROP_SIZES[type];
+  if (type === 'hoop') {
+    return { x: wa.x + 16, y: wa.y + wa.height - ph + 4 };
+  }
   if (type === 'lamp' && settings.props.plant.enabled && propWins.plant) {
     const pb = propWins.plant.getBounds();
     let x = pb.x - pw - 6;
@@ -744,6 +749,7 @@ function startCharToss(vx, vy) {
         if (Math.abs(bcx - rim.x) < 20 && Math.abs(bcy - rim.y) < 16) {
           const dunked = heldBall;
           heldBall = null;
+          setHolding(false);
           scoreGoal(dunked); // GOAL! (also makes Dancy cheer mid-air)
         }
       }
@@ -756,6 +762,7 @@ function startCharToss(vx, vy) {
         // landed still holding the ball: just drop it
         const dropped = heldBall;
         heldBall = null;
+        setHolding(false);
         startBBallSim(dropped, (Math.random() - 0.5) * 80, 60);
       }
       win.webContents.send('act', { type: 'dizzy' });
@@ -776,7 +783,7 @@ function startBenchTime() {
   const pb = propWins.bench.getBounds();
   // seat: somewhere along the bench, character's feet at seat height
   const seatX = Math.round(pb.x + pb.width * (0.22 + Math.random() * 0.35));
-  const seatY = Math.round(pb.y + pb.height * 0.42 - b.height + 6);
+  const seatY = Math.round(pb.y + pb.height * 0.42 - b.height + b.height * 0.2);
   const sideX = b.x < pb.x ? pb.x - b.width - 2 : pb.x + pb.width + 2;
   const groundY = pb.y + pb.height - b.height;
   const pose = Math.random() < 0.55 ? 'sitread' : 'sit'; // sometimes reads on the bench
@@ -1092,7 +1099,12 @@ function attachBallToChar(type) {
   const bw = propWins[type];
   if (!bw || !win) return;
   const cb = win.getBounds();
-  safePos(bw, cb.x + cb.width / 2 - PROP_SIZES[type].w / 2, cb.y + cb.height - PROP_SIZES[type].h + 4, 'held-ball');
+  // held in the hands: in front of the body at arm height, not at the feet
+  safePos(bw, cb.x + cb.width / 2 - PROP_SIZES[type].w / 2, cb.y + Math.round(cb.height * 0.52), 'held-ball');
+}
+
+function setHolding(v) {
+  if (win) win.webContents.send('holding', { holding: !!v });
 }
 
 function stopBBallSim(type) {
@@ -1223,7 +1235,10 @@ function startHoopPlay(force) {
     },
     { // carry it to the shooting spot
       dur: Math.max(400, Math.abs(shootX - ballSideX) / 0.06),
-      begin: () => win.webContents.send('act', { type: 'carry', facing: shootX > ballSideX ? 1 : -1 }),
+      begin: () => {
+        win.webContents.send('act', { type: 'carry', facing: shootX > ballSideX ? 1 : -1 });
+        setHolding(true);
+      },
       tick: (p) => {
         safePos(win, ballSideX + (shootX - ballSideX) * p, groundY, 'hoop-walk2');
         if (carrying) attachBallToChar(ballType);
@@ -1236,6 +1251,7 @@ function startHoopPlay(force) {
         setTimeout(() => {
           if (!propWins[ballType] || !win) return;
           carrying = false;
+          setHolding(false);
           const rim = rimCenter();
           if (!rim) return;
           const ballB = propWins[ballType].getBounds();
@@ -1466,6 +1482,7 @@ if (!gotLock) {
     for (const t of PROP_TYPES) {
       const p = settings.props[t];
       if (p.enabled && p.x != null && p.y != null) createPropWindow(t, p.x, p.y);
+      else if (p.enabled) placePropQuietly(t); // enabled but position lost: re-place
     }
     if (settings.props.hoop.enabled && propWins.hoop) setTimeout(placeBasketballs, 600);
     scheduleWander();
@@ -1554,6 +1571,7 @@ ipcMain.on('drag-start', (e) => {
             const dy = (cb.y + cb.height) - (ballB.y + ballB.height / 2);
             if (Math.abs(dx) < 34 && Math.abs(dy) < 46) {
               heldBall = bt;
+              setHolding(true);
               if (DEBUG) console.log(`[hoop] picked up ${bt}`);
               break;
             }
@@ -1594,6 +1612,7 @@ ipcMain.on('drag-end', (e) => {
     // set down gently: drop the ball right here
     const dropped = heldBall;
     heldBall = null;
+    setHolding(false);
     startBBallSim(dropped, vx * 0.3, Math.max(60, vy * 0.3));
   }
   if (propType === 'ball' && speed > 500) {

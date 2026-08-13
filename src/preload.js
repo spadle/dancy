@@ -1,7 +1,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 const SEND = ['ready', 'prop-ready', 'context-menu', 'drag-start', 'drag-end', 'set-ignore', 'status', 'tray-icon', 'audio-error'];
-const RECV = ['settings', 'walk', 'walk-end', 'act', 'prop-state', 'water', 'munch', 'ball-motion', 'cursor', 'drag-swing', 'goal'];
+const RECV = ['settings', 'walk', 'walk-end', 'act', 'prop-state', 'water', 'munch', 'ball-motion', 'cursor', 'drag-swing', 'goal', 'holding'];
 
 contextBridge.exposeInMainWorld('dancy', {
   send: (channel, data) => {

@@ -103,6 +103,10 @@ window.dancy.on('drag-swing', ({ vx }) => {
   character.grabVx = (character.grabVx || 0) * 0.6 + vx * 0.4;
 });
 
+window.dancy.on('holding', ({ holding }) => {
+  character.holding = holding;
+});
+
 // ---------- resize ----------
 function fitCanvas() {
   character.setSize(window.innerWidth);

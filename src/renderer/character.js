@@ -368,6 +368,13 @@ class Character {
       }
     }
 
+    // hands wrap around the held basketball (except mid-shot)
+    if (this.holding && this.behavior !== 'shoot') {
+      tp.armL = 1.35;
+      tp.armR = 1.55;
+      tp.lookY = Math.max(tp.lookY, 1.5); // eyes on the ball
+    }
+
     this.blinkTimer -= dt;
     if (this.blinkTimer <= 0) { this.blinking = 0.14; this.blinkTimer = 1.6 + Math.random() * 3.5; }
     if (this.blinking > 0) { this.blinking -= dt; tp.blink = Math.max(tp.blink, 1); }
