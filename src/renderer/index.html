@@ -1,29 +1,16 @@
-<!DOCTYPE html>
-<html>
+<!doctype html>
+<html lang="en">
 <head>
-  <meta charset="utf-8" />
-  <title>Dancy</title>
-  <style>
-    html, body {
-      margin: 0;
-      padding: 0;
-      overflow: hidden;
-      background: transparent;
-      user-select: none;
-      -webkit-user-select: none;
-    }
-    #stage {
-      display: block;
-      width: 100vw;
-      height: 100vh;
-      cursor: default;
-    }
-  </style>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'none'; img-src 'self' data:; media-src 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dancy ¡¤ Agent Office</title>
+  <link rel="stylesheet" href="office.css">
 </head>
 <body>
-  <canvas id="stage"></canvas>
-  <script src="audio-engine.js"></script>
-  <script src="character.js"></script>
+  <canvas id="office" aria-label="Dancy agent office. Right-click the scene for settings."></canvas>
+  <script src="sprites.js"></script>
+  <script src="office.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
