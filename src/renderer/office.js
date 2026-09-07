@@ -3,7 +3,7 @@ window.Office = class Office {
   constructor(canvas) {
     this.canvas=canvas; this.context=canvas.getContext('2d', { willReadFrequently: true });
     this.surface=document.createElement('canvas'); this.c=this.surface.getContext('2d');
-    this.actors=new Map(); this.scale=3; this.width=254; this.height=148; this.debug=false;
+    this.actors=new Map(); this.scale=1; this.width=178; this.height=82; this.debug=false;
     this.config={ graceMs:10000, exitMs:4500 }; this.last=performance.now(); this.count=-1;
     this.serial={}; this.layout();
   }
@@ -14,13 +14,16 @@ window.Office = class Office {
     this.context.imageSmoothingEnabled=false; this.c.imageSmoothingEnabled=false;
   }
   update(snapshot) {
+    this.snapshot=snapshot;
     this.debug=snapshot.debug; this.config=snapshot.config;
     if(this.scale!==snapshot.settings.effectiveScale) { this.scale=snapshot.settings.effectiveScale; this.layout(); }
     const now=performance.now(), active=new Set();
     for(const session of snapshot.sessions) {
       active.add(session.id); let actor=this.actors.get(session.id);
       if(!actor && session.state!=='ended') {
-        const number=(this.serial[session.provider] || 0)+1; this.serial[session.provider]=number;
+        if(this.actors.size>=6) continue; // New arrivals wait for departing desks to clear.
+        const used=new Set([...this.actors.values()].filter(a=>a.provider===session.provider).map(a=>a.number));
+        let number=1; while(used.has(number)) number++;
         actor={ ...session, number, born:now, changed:now, x:this.width+20, y:112,
           phase:Math.random()*5, zone:Math.random()<0.55?'couch':'arcade', zoneChanged:now, mode:'run', spin:0 };
         this.actors.set(session.id,actor);
@@ -39,18 +42,21 @@ window.Office = class Office {
   }
   frame(now) {
     const dt=Math.min(0.05,(now-this.last)/1000); this.last=now;
-    for(const [id,actor] of this.actors) if(actor.state==='ended' && now-actor.changed>=this.config.exitMs) this.actors.delete(id);
+    let removed=false;
+    for(const [id,actor] of this.actors) if(actor.state==='ended' && now-actor.changed>=this.config.exitMs) { this.actors.delete(id); removed=true; }
+    if(removed && this.snapshot) this.update(this.snapshot);
     const actors=[...this.actors.values()];
     if(actors.length!==this.count) { this.count=actors.length; window.dancy.send('desk-count',actors.length); }
     const c=this.c, p=Pixels, t=now/1000;
     c.clearRect(0,0,this.width,this.height);
+    c.save(); c.translate(0,-48);
     p.room(c,this.width,t,actors.length,actors.some(a=>a.state==='working'));
-    const spacing=Math.min(86,(this.width-169)/Math.max(1,actors.length));
+    const spacing=Math.min(66,(this.width-112)/Math.max(1,actors.length));
     const duplicateNames=new Map();
     for(const actor of actors) duplicateNames.set(actor.projectName,(duplicateNames.get(actor.projectName)||0)+1);
     const usedNames=new Map(); let couch=0, arcade=0;
     actors.forEach((actor,i)=>{
-      actor.deskX=158+i*spacing; actor.deskCenter=actor.deskX+spacing/2;
+      actor.deskX=104+i*spacing; actor.deskCenter=actor.deskX+spacing/2;
       const nameIndex=(usedNames.get(actor.projectName)||0)+1; usedNames.set(actor.projectName,nameIndex);
       actor.label=duplicateNames.get(actor.projectName)>1 ? actor.projectName.slice(0,11)+'-'+nameIndex : actor.projectName;
       const age=now-actor.changed, before=actor.mode;
@@ -60,8 +66,8 @@ window.Office = class Office {
         actor.zone=actor.zone==='couch'?'arcade':'couch'; actor.zoneChanged=now;
       }
       if(onBreak) {
-        if(actor.zone==='couch') { target=41+(couch++%3)*20; targetY=112; }
-        else { target=105+(arcade++%2)*14; targetY=122; }
+        if(actor.zone==='couch') { target=23+(couch++%2)*24; targetY=112; }
+        else { target=69+(arcade++%2)*17; targetY=122; }
       }
       if(actor.state==='ended') {
         if(age<900) actor.mode='stretch'; else if(age<2000) actor.mode='wave';
@@ -103,8 +109,7 @@ window.Office = class Office {
     actors.filter(a=>!seated.includes(a)).sort((a,b)=>a.y-b.y).forEach(drawActor);
     const social=actors.filter(a=>['couch','arcade'].includes(a.mode));
     if(social.length>1 && Math.floor(t)%13<2) { p.bubble(c,social[0].x+9,social[0].y-48,'?'); p.bubble(c,social[1].x+9,social[1].y-48,'!'); }
-    // Platform remains the accessible drag handle, with a subtle center grip.
-    for(let i=0;i<3;i++) p.rect(c,this.width/2-4+i*4,139,2,2,'#ce9e68');
+    c.restore();
     const dpr=window.devicePixelRatio || 1;
     this.context.clearRect(0,0,this.canvas.width,this.canvas.height);
     this.context.drawImage(this.surface,0,0,this.width,this.height,0,Math.round((innerHeight-this.height*this.scale)*dpr),Math.round(this.width*this.scale*dpr),Math.round(this.height*this.scale*dpr));
@@ -114,5 +119,5 @@ window.Office = class Office {
     if(x<0 || y<0 || x>=innerWidth || y>=innerHeight) return false;
     return this.context.getImageData(Math.floor(x*dpr),Math.floor(y*dpr),1,1).data[3]>20;
   }
-  floor(y) { return y>=innerHeight-22*this.scale; }
+
 };

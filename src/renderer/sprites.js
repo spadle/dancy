@@ -19,50 +19,21 @@ window.Pixels = (() => {
   }
   function star(c,x,y,color,size=3) { rect(c,x,y-size,1,size*2+1,color); rect(c,x-size,y,size*2+1,1,color); }
   function bubble(c,x,y,symbol) { frame(c,x,y,12,11,'#fff1cc'); rect(c,x+3,y+10,3,3,'#fff1cc'); text(c,symbol,x+4,y+3,'#69505a'); }
-  function room(c,w,t,count,working) {
-    // Thin architectural silhouette with an inset wallpaper, wooden skirting and platform.
-    frame(c,4,29,w-8,108,'#514349','#302d38');
-    rect(c,7,32,w-14,88,'#756052'); rect(c,7,32,w-14,2,'#a78669');
-    for(let x=13;x<w-8;x+=13) { rect(c,x,35,1,80,'#806a58'); rect(c,x+2,38,1,2,'#90765f'); }
-    rect(c,7,115,w-14,7,'#4e3c38'); rect(c,7,116,w-14,2,'#ad8156');
-    frame(c,0,126,w,20,'#8f603f','#392f35'); rect(c,3,128,w-6,2,'#ce9c61');
-    for(let y=132;y<143;y+=5) { rect(c,3,y,w-6,1,'#6d4835'); for(let x=12+(y%2)*15;x<w-3;x+=31) rect(c,x,y-3,1,3,'#6d4835'); }
-    rect(c,6,144,w-12,2,'#282a32');
-    // Sign and occupancy lights.
-    frame(c,14,20,121,18,'#38343e'); rect(c,17,22,115,1,'#bc9270');
-    text(c,'DANCY',21,25,'#f3c586'); text(c,'AGENT OFFICE',49,25,'#dccbb1');
-    rect(c,124,25,3,3,working?'#93dba8':'#b0a18b');
-    // Rug, sofa, cushions and legs.
-    rect(c,18,122,86,8,'#453d48'); rect(c,21,122,80,5,'#b77967');
-    for(let x=24;x<100;x+=7) rect(c,x,124,3,1,'#e0aa81');
-    frame(c,29,91,64,28,'#526d67'); rect(c,33,94,56,10,'#739087');
-    rect(c,32,105,27,10,'#91a598'); rect(c,61,105,27,10,'#82998d');
-    frame(c,25,102,8,18,'#647e74'); frame(c,89,102,8,18,'#647e74');
-    rect(c,32,119,5,5,'#42363a'); rect(c,85,119,5,5,'#42363a');
-    rect(c,37,98,12,8,'#cda775'); rect(c,39,99,8,2,'#e7c58d');
-    // Floor lamp: stepped shade, warm pool of light.
-    rect(c,16,79,2,43,'#423944'); rect(c,11,123,13,2,'#423944');
-    rect(c,9,67,16,13,'#efc57e'); rect(c,7,76,20,5,'#ffd88f'); rect(c,12,68,4,9,'#ffe2a0');
-    // Arcade cabinet, its own tiny invaders game.
-    frame(c,111,78,29,47,'#383848'); rect(c,114,81,23,6,'#bc776c'); text(c,'PLAY',118,82,'#ffe0a0');
-    rect(c,115,89,21,19,'#172f3b'); rect(c,117,91,17,14,'#27485a');
-    for(let i=0;i<3;i++) { const x=119+i*5+Math.floor(Math.sin(t*2)); rect(c,x,94,3,2,i%2?'#ce9ee5':'#7cd1b3'); rect(c,x+1,96,1,1,'#7cd1b3'); }
-    rect(c,123+Math.floor(Math.sin(t)*6),102,4,2,'#f4cc8d');
-    rect(c,112,109,27,5,'#72627a'); rect(c,118,107,2,4,'#f2b887'); rect(c,128,110,3,2,'#ef8c87');
-    rect(c,117,116,17,7,'#454051'); rect(c,124,117,5,2,'#a8908d');
-    // Wall clock uses real local wall time.
-    frame(c,146,43,19,19,'#ecd9b0');
-    const date=new Date(), cx=155, cy=52;
-    for(const [angle,length,color] of [[(date.getHours()%12+date.getMinutes()/60)*Math.PI/6,4,'#6d5451'],[date.getMinutes()*Math.PI/30,6,'#443d46'],[date.getSeconds()*Math.PI/30,7,'#bf806b']])
-      for(let r=0;r<=length;r++) rect(c,cx+Math.sin(angle)*r,cy-Math.cos(angle)*r,1,1,color);
-    // Shelf and living greenery.
-    rect(c,23,55,68,3,'#3e363d'); rect(c,26,52,5,3,'#d29d76');
-    rect(c,34,43,5,12,'#b67c76'); rect(c,40,46,4,9,'#d6b178'); rect(c,46,42,5,13,'#7f9c8b');
-    frame(c,61,41,22,14,'#b7bd9d'); rect(c,64,48,16,4,'#789183'); star(c,73,45,'#f4ddb0',2);
-    const px=w-15; rect(c,px-5,114,11,10,'#b77759'); rect(c,px-6,113,13,3,'#dea073');
-    rect(c,px,94,2,20,'#547b58'); const sway=Math.round(Math.sin(t)*1);
-    for(let i=0;i<3;i++) { rect(c,px-7+sway,96+i*5,8,3,'#8ca56b'); rect(c,px+1+sway,93+i*5,6,3,'#a6bc7a'); }
-    if(!count) { text(c,'THE OFFICE IS OPEN',176,79,'#ecd1a6'); text(c,'WAITING FOR AGENTS',176,91,'#c0aa91'); }
+  function room(c,w,t,count) {
+    // Independent furniture stickers; every gap remains fully transparent.
+    rect(c,9,124,54,1,'#514647');
+    frame(c,12,99,47,21,'#526d67'); rect(c,16,102,39,7,'#739087');
+    rect(c,15,110,18,7,'#91a598'); rect(c,35,110,20,7,'#82998d');
+    frame(c,9,108,7,13,'#647e74'); frame(c,55,108,7,13,'#647e74');
+    rect(c,15,121,4,4,'#42363a'); rect(c,52,121,4,4,'#42363a');
+    rect(c,19,105,9,6,'#cda775'); rect(c,20,106,6,1,'#e7c58d');
+    frame(c,73,88,25,37,'#383848'); rect(c,76,91,19,5,'#bc776c'); text(c,'PLAY',78,91,'#ffe0a0');
+    rect(c,77,98,17,14,'#172f3b');
+    for(let i=0;i<3;i++) rect(c,79+i*4+Math.floor(Math.sin(t*2)),101,2,2,i%2?'#ce9ee5':'#7cd1b3');
+    rect(c,82+Math.floor(Math.sin(t)*4),108,4,2,'#f4cc8d');
+    rect(c,74,113,23,4,'#72627a'); rect(c,79,111,2,4,'#f2b887'); rect(c,89,114,3,2,'#ef8c87');
+    rect(c,80,119,13,4,'#454051'); rect(c,84,120,4,1,'#a8908d');
+    // No empty-state panel: just the two small pieces of furniture.
   }
   function desk(c,x,width,name,state,t,front=false) {
     const center=x+width/2;

@@ -11,3 +11,5 @@ PROGRESS.md
 M*.done
 M5-EXEC-DONE
 .verification/
+.playwright-cli/
+output/

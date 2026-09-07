@@ -6,11 +6,11 @@ window.addEventListener('resize',()=>office.layout());
 canvas.addEventListener('mousemove',event=>{
   const hit=office.hit(event.clientX,event.clientY);
   if(hit!==hover) { hover=hit; window.dancy.send('set-ignore',!hit); }
-  canvas.style.cursor=hit&&office.floor(event.clientY)?'grab':'default';
+  canvas.style.cursor=hit?'grab':'default';
 });
 canvas.addEventListener('mouseleave',()=>{ if(!dragging) { hover=false; window.dancy.send('set-ignore',true); } });
 canvas.addEventListener('pointerdown',event=>{
-  if(event.button===0 && office.floor(event.clientY) && office.hit(event.clientX,event.clientY)) {
+  if(event.button===0 && office.hit(event.clientX,event.clientY)) {
     dragging=true; canvas.setPointerCapture(event.pointerId); window.dancy.send('drag-start');
   }
 });
