@@ -68,6 +68,7 @@ window.Pixels = (() => {
     c.save(); c.translate(Math.round(x),Math.round(y));
     const walk=mode==='walk'||mode==='run', step=walk?(Math.floor(t*(mode==='run'?15:8))%2)*2:0;
     const typing=mode==='typing', blink=(t+phase)%4.7<0.13, arm=typing?(Math.floor(t*14)%2)*3:0;
+    const holding=mode==='attention';
     const wave=mode==='wave'?Math.round(Math.sin(t*12)*3)-7:0;
     rect(c,-12,-1,24,3,'#554644');
     const bob=provider==='gemini'?Math.round(Math.sin(t*3+phase)*2)-3:walk?-step:0;
@@ -79,6 +80,7 @@ window.Pixels = (() => {
       rect(c,-9,-27,5,6,'#e99760'); rect(c,5,-27,5,6,'#e99760');
       rect(c,-8,-26,3,blink?1:3,'#382f37'); rect(c,6,-26,3,blink?1:3,'#382f37');
       for(const side of [-1,1]) {
+        if(holding && side>0) continue;
         const ax=side<0?-20:14, ay=-18+arm+(side>0?wave:0)-(typing&&Math.floor(t)%17===0?7:0);
         rect(c,ax,ay,7,7,'#f5a568'); rect(c,ax,ay-3,2,4,'#fbc68b'); rect(c,ax+5,ay-3,2,4,'#fbc68b');
       }
@@ -90,8 +92,8 @@ window.Pixels = (() => {
       c.save(); if(spin>0) c.scale(Math.cos(spin*Math.PI*2),1);
       frame(c,-13,-34,26,19,'#d9d8ca'); rect(c,-10,-31,20,11,'#393b46');
       rect(c,-7,-27,14,blink?1:3,'#7cd4c1'); rect(c,-10,-33,12,2,'#f4f0db'); c.restore();
-      rect(c,-16,-17+arm,5,9,'#c7c6bb'); rect(c,11,-17-arm+wave,5,9,'#c7c6bb');
-      rect(c,-16,-8+arm,5,3,'#70b6ab'); rect(c,11,-8-arm+wave,5,3,'#70b6ab');
+      rect(c,-16,-17+arm,5,9,'#c7c6bb'); if(!holding) rect(c,11,-17-arm+wave,5,9,'#c7c6bb');
+      rect(c,-16,-8+arm,5,3,'#70b6ab'); if(!holding) rect(c,11,-8-arm+wave,5,3,'#70b6ab');
     } else if(provider==='gemini') {
       // A stepped four-point spirit, with original face and little mittens.
       for(let row=0;row<30;row++) {
@@ -99,7 +101,7 @@ window.Pixels = (() => {
         rect(c,-half,-34+row,half*2+1,1,row<15?'#8ca6e5':'#ab8bd2');
       }
       rect(c,-4,-23,2,blink?1:3,'#34344f'); rect(c,4,-23,2,blink?1:3,'#34344f');
-      rect(c,-12,-13+arm,4,4,'#d3b9f1'); rect(c,9,-13-arm+wave,4,4,'#d3b9f1');
+      rect(c,-12,-13+arm,4,4,'#d3b9f1'); if(!holding) rect(c,9,-13-arm+wave,4,4,'#d3b9f1');
       star(c,17,-31+Math.sin(t)*2,'#eee0a6',Math.floor(t*3)%3+1);
     } else if(provider==='grok') {
       const rocket=(t+phase)%13; if(!typing&&rocket<0.8) { c.translate(0,-Math.round(Math.sin(rocket/0.8*Math.PI)*8)); rect(c,-4,-2,8,5,'#e7a174'); }
@@ -107,7 +109,7 @@ window.Pixels = (() => {
       frame(c,-13,-29,26,24,'#30313e','#696075'); rect(c,-10,-27,7,3,'#494759');
       rect(c,0,-36,2,7,'#9690a6'); rect(c,-2,-38,6,3,'#c1a4da');
       if(blink) rect(c,-5,-21,10,1,'#f4eddb'); else star(c,0,-21,'#f4eddb',4);
-      rect(c,-17,-16+arm,5,7,'#494355'); rect(c,12,-16-arm+wave,5,7,'#494355');
+      rect(c,-17,-16+arm,5,7,'#494355'); if(!holding) rect(c,12,-16-arm+wave,5,7,'#494355');
     } else {
       rect(c,-9,-7+step,4,7,'#b4a795'); rect(c,6,-7-step,4,7,'#b4a795');
       frame(c,-13,-23,26,18,'#e9dfc7','#a69b92');
@@ -117,7 +119,7 @@ window.Pixels = (() => {
       rect(c,1,-27,2,blink?1:2,'#534951'); rect(c,9,-27,2,blink?1:2,'#534951');
       rect(c,4,-22,9,4,'#d9c4ad'); rect(c,8,-20,3,1,'#706052');
       if(!typing) rect(c,12,-21+Math.floor(t*3)%2,3,1,'#85a173');
-      rect(c,-16,-16+arm,5,8,'#eee5ce'); rect(c,12,-14-arm+wave,4,6,'#eee5ce');
+      rect(c,-16,-16+arm,5,8,'#eee5ce'); if(!holding) rect(c,12,-14-arm+wave,4,6,'#eee5ce');
       for(let i=0;i<4;i++) rect(c,-10+i*5,-23-(i%2),3,3,'#fff2d8');
     }
     rect(c,-6,-8,12,3,scarf); if(number>1) { frame(c,8,-10,7,9,'#3e3948'); text(c,number,10,-8,'#f9e3b5'); }
@@ -126,14 +128,23 @@ window.Pixels = (() => {
     if(action==='scratch') rect(c,12,-30,4,7,palettes[provider]);
     if(mode==='sleep') text(c,'Z',-3,-43-Math.floor(t%2),'#f1d2a2');
     if(mode==='arcade' && Math.floor(t)%7===0) bubble(c,11,-40,'!');
+    if(holding) {
+      const lift=Math.round(Math.sin(t*4+phase)*2), gripY=-20+lift;
+      const hand={claude:'#f5a568',codex:'#c7c6bb',gemini:'#d3b9f1',grok:'#82748f',ollama:'#eee5ce'}[provider];
+      // The shaft, bent arm and grip share sprite coordinates, including float/hop motion.
+      picket(c,17,gripY);
+      rect(c,10,-17,6,4,hand); rect(c,14,gripY,4,-gripY-13,hand);
+      rect(c,14,gripY-2,7,5,hand);
+      rect(c,15,gripY-1,5,1,provider==='claude'?'#fbc68b':'#f3e7d0');
+      if(provider==='claude') { rect(c,14,gripY-5,2,4,'#fbc68b'); rect(c,19,gripY-5,2,4,'#fbc68b'); }
+    }
     c.restore();
   }
-  function picket(c,x,y,t) {
-    const bob=Math.floor(Math.sin(t*4)*2);
-    rect(c,x,y-11+bob,2,42,'#a8784d');
-    frame(c,x-8,y-25+bob,19,17,'#eed4a0','#715044');
-    rect(c,x-6,y-23+bob,15,1,'#fff0c7');
-    text(c,'!',x-2,y-21+bob,'#9e4d3e',2);
+  function picket(c,x,y) {
+    rect(c,x,y-22,2,31,'#a8784d');
+    frame(c,x-8,y-37,19,17,'#eed4a0','#715044');
+    rect(c,x-6,y-35,15,1,'#fff0c7');
+    text(c,'!',x-2,y-33,'#9e4d3e',2);
   }
-  return { rect, text, frame, star, bubble, room, desk, character, picket, palettes };
+  return { rect, text, frame, star, bubble, room, desk, character, palettes };
 })();

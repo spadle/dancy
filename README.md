@@ -24,7 +24,7 @@ All artwork is procedural and original. Multiple instances get scarf colors and 
 
 Recent file activity means working: the character types at a glowing monitor, with occasional stretches or a sip. After about 20 seconds without activity it becomes idle; after another 10 seconds it walks to the couch or arcade. New activity sends it hurrying back. Sessions stale for 30 minutes depart with a stretch and wave, then their desks sink away.
 
-A clear pending question or approval signal that remains unanswered for five seconds enters **needs-input**. The character stands beside its desk holding a bobbing wooden **!** picket sign; the monitor pulses and the project name remains visible. New file activity clears the sign immediately. Ended sessions always leave normally. This attention state takes priority when selecting up to six sessions, with at most two recent sessions per provider/project.
+A clear pending question or approval signal that remains unanswered for five seconds enters **needs-input**. The character stands beside its desk holding a bobbing wooden **!** picket sign in its hand or claw; the monitor pulses and the project name remains visible. The strip briefly widens to give the standing character space clear of the desk. New file activity clears the sign immediately and restores the compact spacing. Ended sessions always leave normally. This attention state takes priority when selecting up to six sessions, with at most two recent sessions per provider/project.
 
 ## Local detection and privacy
 

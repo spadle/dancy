@@ -43,6 +43,17 @@ app.whenReady().then(async()=>{
     assert.equal(await evaluate("[...office.actors.values()].filter(a=>a.provider==='claude').length"),0);
     find('Providers').submenu.items[0].click(); await pause(3500);
     assert.equal(await evaluate("[...office.actors.values()].filter(a=>a.provider==='claude').length"),1);
+    const compactWidth=win.getBounds().width;
+    records[0].state='needs-input';
+    fs.writeFileSync(process.env.DANCY_FAKE_SESSIONS,JSON.stringify(records)); await pause(4500);
+    assert.equal(win.getBounds().width,compactWidth+42);
+    assert.equal(win.getBounds().y+win.getBounds().height,bottom);
+    assert(await evaluate("[...office.actors.values()].some(a=>a.provider==='claude' && a.mode==='attention' && a.x+20<a.deskX && a.y===125)"));
+    records[0].state='working';
+    fs.writeFileSync(process.env.DANCY_FAKE_SESSIONS,JSON.stringify(records)); await pause(4500);
+    assert.equal(win.getBounds().width,compactWidth);
+    assert(await evaluate("[...office.actors.values()].some(a=>a.provider==='claude' && a.mode==='typing')"));
+    console.log('[shell] held-sign standing bay and working recovery passed');
     // Use actual pointer events on a visible couch pixel; native cursor sampling drives the move.
     await evaluate("document.getElementById('office').dispatchEvent(new MouseEvent('mousemove',{clientX:34,clientY:65,bubbles:true}))");
     await evaluate("window.dancy.send('drag-start')"); await pause(120); await evaluate("window.dancy.send('drag-end')");

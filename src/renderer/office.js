@@ -46,23 +46,28 @@ window.Office = class Office {
     for(const [id,actor] of this.actors) if(actor.state==='ended' && now-actor.changed>=this.config.exitMs) { this.actors.delete(id); removed=true; }
     if(removed && this.snapshot) this.update(this.snapshot);
     const actors=[...this.actors.values()];
-    if(actors.length!==this.count) { this.count=actors.length; window.dancy.send('desk-count',actors.length); }
+    const attentionCount=actors.filter(a=>a.state==='needs-input').length;
+    const countKey=`${actors.length}:${attentionCount}`;
+    if(countKey!==this.count) { this.count=countKey; window.dancy.send('desk-count',{desks:actors.length,attention:attentionCount}); }
     const c=this.c, p=Pixels, t=now/1000;
     c.clearRect(0,0,this.width,this.height);
     c.save(); c.translate(0,-48);
     p.room(c,this.width,t,actors.length,actors.some(a=>a.state==='working'));
-    const spacing=Math.min(66,(this.width-112)/Math.max(1,actors.length));
+    const layoutScale=Math.min(1,(this.width-112)/Math.max(66,actors.length*66+attentionCount*42));
+    const spacing=66*layoutScale, standingBay=42*layoutScale;
     const duplicateNames=new Map();
     for(const actor of actors) duplicateNames.set(actor.projectName,(duplicateNames.get(actor.projectName)||0)+1);
-    const usedNames=new Map(); let couch=0, arcade=0;
+    const usedNames=new Map(); let couch=0, arcade=0, deskCursor=104;
     actors.forEach((actor,i)=>{
-      actor.deskX=104+i*spacing; actor.deskCenter=actor.deskX+spacing/2;
+      // Reserve a standing bay so the full character and held sign clear the nameplate.
+      if(actor.state==='needs-input') deskCursor+=standingBay;
+      actor.deskX=deskCursor; actor.deskCenter=actor.deskX+spacing/2; deskCursor+=spacing;
       const nameIndex=(usedNames.get(actor.projectName)||0)+1; usedNames.set(actor.projectName,nameIndex);
       actor.label=duplicateNames.get(actor.projectName)>1 ? actor.projectName.slice(0,11)+'-'+nameIndex : actor.projectName;
       const age=now-actor.changed, before=actor.mode;
       let target=actor.deskCenter, targetY=112;
       const onBreak=actor.state==='idle' && age>=this.config.graceMs;
-      if(actor.state==='needs-input') { target=actor.deskX+8; targetY=125; }
+      if(actor.state==='needs-input') { target=actor.deskX-22*layoutScale; targetY=125; }
       if(onBreak && now-actor.zoneChanged>25000+actor.phase*1500) {
         actor.zone=actor.zone==='couch'?'arcade':'couch'; actor.zoneChanged=now;
       }
@@ -99,7 +104,6 @@ window.Office = class Office {
       const spin=actor.spin && now-actor.spin<800?(now-actor.spin)/800:0;
       const hop=actor.mode==='attention' && (t+actor.phase)%4<0.5?Math.sin(((t+actor.phase)%4)*Math.PI*2)*3:0;
       p.character(c,actor.provider,actor.x,actor.y-hop,t,actor.mode,actor.number,actor.phase,spin,action);
-      if(actor.mode==='attention') p.picket(c,actor.x+22,actor.y-46-hop,t);
       c.restore();
     };
     seated.forEach(drawActor);
@@ -110,8 +114,6 @@ window.Office = class Office {
       if(popAge<0.75) for(let n=0;n<4;n++) p.rect(c,actor.deskCenter+(n-1.5)*popAge*14,125-popAge*8+(n%2)*2,3,2,'#d1b38b');
     });
     actors.filter(a=>!seated.includes(a)).sort((a,b)=>Number(a.mode==='attention')-Number(b.mode==='attention') || a.y-b.y).forEach(drawActor);
-    // Keep the requesting project's name readable even while its character stands up.
-    actors.filter(a=>a.mode==='attention').forEach(a=>p.desk(c,a.deskX,spacing-3,a.label,a.state,t,true));
     const social=actors.filter(a=>['couch','arcade'].includes(a.mode));
     if(social.length>1 && Math.floor(t)%13<2) { p.bubble(c,social[0].x+9,social[0].y-48,'?'); p.bubble(c,social[1].x+9,social[1].y-48,'!'); }
     c.restore();

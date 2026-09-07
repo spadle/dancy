@@ -9,7 +9,7 @@ process.on('unhandledRejection', error => console.error('[unhandled]', error?.me
 let settings = { scale: 1, layoutVersion: 2, opacity: 100, sounds: false, alwaysOnTop: true, openAtLogin: false,
   providers: Object.fromEntries(names.map(name => [name, true])) };
 let win, tray, registry, pollTimer, shotTimer, resizeTimer, dragTimer;
-let latest = [], busy = false, desks = 0, ignored = true;
+let latest = [], busy = false, desks = 0, attentionDesks = 0, ignored = true;
 const settingsPath = () => path.join(app.getPath('userData'), 'settings.json');
 function loadSettings() {
   try {
@@ -28,8 +28,9 @@ const integer = value => Math.round(value) | 0;
 function safePos(x, y) { if (win && Number.isFinite(x) && Number.isFinite(y)) win.setPosition(integer(x), integer(y)); }
 function area() { return win ? screen.getDisplayMatching(win.getBounds()).workArea : screen.getPrimaryDisplay().workArea; }
 function dimensions(work = area()) {
-  const scale = Math.max(1, Math.min(settings.scale, Math.floor((work.width - 24) / 220), Math.floor((work.height - 24) / 82)));
-  return { width: integer(Math.min(112 + Math.max(1, desks) * 66, Math.floor((work.width - 24) / scale)) * scale), height: 82 * scale, scale };
+  const logicalWidth = 112 + Math.max(1, desks) * 66 + attentionDesks * 42;
+  const scale = Math.max(1, Math.min(settings.scale, Math.floor((work.width - 24) / logicalWidth), Math.floor((work.height - 24) / 82)));
+  return { width: integer(Math.min(logicalWidth, Math.floor((work.width - 24) / scale)) * scale), height: 82 * scale, scale };
 }
 function publish() {
   if (win && !win.webContents.isLoading()) win.webContents.send('office-state', {
@@ -110,9 +111,11 @@ async function poll() {
 }
 function trusted(event) { return win && event.sender === win.webContents && event.senderFrame === win.webContents.mainFrame; }
 ipcMain.on('ready', event => { if (trusted(event)) publish(); });
-ipcMain.on('desk-count', (event, count) => {
-  if (!trusted(event) || !Number.isInteger(count) || count < 0 || count > config.maxSessions * 2 || count === desks) return;
-  desks = count; resizeOffice();
+ipcMain.on('desk-count', (event, counts) => {
+  if (!trusted(event) || !counts || !Number.isInteger(counts.desks) || !Number.isInteger(counts.attention) ||
+    counts.desks < 0 || counts.desks > config.maxSessions || counts.attention < 0 || counts.attention > counts.desks) return;
+  if (counts.desks === desks && counts.attention === attentionDesks) return;
+  desks = counts.desks; attentionDesks = counts.attention; resizeOffice();
 });
 ipcMain.on('set-ignore', (event, value) => {
   if (!trusted(event) || dragTimer || typeof value !== 'boolean' || value === ignored) return;
