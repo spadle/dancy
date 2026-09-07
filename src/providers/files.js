@@ -3,6 +3,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const os = require('node:os');
 const config = require('./config');
+const { pendingInTail, tail } = require('./attention');
 const home = (...parts) => path.join(os.homedir(), ...parts);
 const basename = value => String(value || '').replace(/[\\/]+$/, '').split(/[\\/]/).pop() || 'untitled';
 const scratch = value => /(?:appdata[\\/-]+local[\\/-]+temp|temp[\\/-]+claude|[\\/]tmp[\\/])/i.test(value || '');
@@ -44,10 +45,15 @@ function fileDetector(provider, discover) {
       }
       const cwd = saved.cwd || item.projectPath || '';
       if (scratch(cwd) || (provider === 'claude' && scratch(item.file))) return null;
+      const stamp = `${info.mtimeMs}:${info.size}`;
+      if (['claude', 'codex'].includes(provider) && saved.stamp !== stamp) {
+        saved.pending = pendingInTail(provider, await tail(item.file, info.size));
+        saved.stamp = stamp;
+      }
       // mtime is the activity source even on the first observation; merely discovering a file isn't work.
       return { id: `${provider}:${item.file}`, provider, projectPath: cwd,
         projectName: cwd ? basename(cwd) : item.projectName || 'untitled',
-        lastActivityMs: info.mtimeMs, size: info.size, alive: true };
+        lastActivityMs: info.mtimeMs, size: info.size, alive: true, pendingInput: !!saved.pending };
     }));
     return results.filter(Boolean);
   } };

@@ -62,6 +62,7 @@ window.Office = class Office {
       const age=now-actor.changed, before=actor.mode;
       let target=actor.deskCenter, targetY=112;
       const onBreak=actor.state==='idle' && age>=this.config.graceMs;
+      if(actor.state==='needs-input') { target=actor.deskX+8; targetY=125; }
       if(onBreak && now-actor.zoneChanged>25000+actor.phase*1500) {
         actor.zone=actor.zone==='couch'?'arcade':'couch'; actor.zoneChanged=now;
       }
@@ -75,11 +76,11 @@ window.Office = class Office {
       } else {
         const dx=target-actor.x, dy=targetY-actor.y, distance=Math.hypot(dx,dy);
         if(distance>0.7) {
-          actor.mode=actor.state==='working'?'run':'walk'; const movement=Math.min(distance,(actor.mode==='run'?155:48)*dt);
+          actor.mode=['working','needs-input'].includes(actor.state)?'run':'walk'; const movement=Math.min(distance,(actor.mode==='run'?155:48)*dt);
           actor.x+=dx/distance*movement; actor.y+=dy/distance*movement;
         } else {
           actor.x=target; actor.y=targetY;
-          actor.mode=actor.state==='working'?'typing':onBreak?(actor.zone==='arcade'?'arcade':age>45000?'sleep':'couch'):'waiting';
+          actor.mode=actor.state==='needs-input'?'attention':actor.state==='working'?'typing':onBreak?(actor.zone==='arcade'?'arcade':age>45000?'sleep':'couch'):'waiting';
         }
       }
       if(this.debug && before!==actor.mode) console.log(`[scene] ${actor.provider} project=${JSON.stringify(actor.projectName)} ${before}->${actor.mode}`);
@@ -96,7 +97,9 @@ window.Office = class Office {
       const micro=(t+actor.phase)%19;
       const action=actor.mode==='stretch'?'stretch':actor.mode==='typing'&&micro<1.3?['sip','scratch','stretch'][Math.floor(t/19)%3]:actor.mode==='couch'&&micro<3?'sip':'';
       const spin=actor.spin && now-actor.spin<800?(now-actor.spin)/800:0;
-      p.character(c,actor.provider,actor.x,actor.y,t,actor.mode,actor.number,actor.phase,spin,action);
+      const hop=actor.mode==='attention' && (t+actor.phase)%4<0.5?Math.sin(((t+actor.phase)%4)*Math.PI*2)*3:0;
+      p.character(c,actor.provider,actor.x,actor.y-hop,t,actor.mode,actor.number,actor.phase,spin,action);
+      if(actor.mode==='attention') p.picket(c,actor.x+22,actor.y-46-hop,t);
       c.restore();
     };
     seated.forEach(drawActor);
@@ -106,7 +109,9 @@ window.Office = class Office {
       const popAge=(now-actor.born)/1000;
       if(popAge<0.75) for(let n=0;n<4;n++) p.rect(c,actor.deskCenter+(n-1.5)*popAge*14,125-popAge*8+(n%2)*2,3,2,'#d1b38b');
     });
-    actors.filter(a=>!seated.includes(a)).sort((a,b)=>a.y-b.y).forEach(drawActor);
+    actors.filter(a=>!seated.includes(a)).sort((a,b)=>Number(a.mode==='attention')-Number(b.mode==='attention') || a.y-b.y).forEach(drawActor);
+    // Keep the requesting project's name readable even while its character stands up.
+    actors.filter(a=>a.mode==='attention').forEach(a=>p.desk(c,a.deskX,spacing-3,a.label,a.state,t,true));
     const social=actors.filter(a=>['couch','arcade'].includes(a.mode));
     if(social.length>1 && Math.floor(t)%13<2) { p.bubble(c,social[0].x+9,social[0].y-48,'?'); p.bubble(c,social[1].x+9,social[1].y-48,'!'); }
     c.restore();

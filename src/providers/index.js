@@ -20,8 +20,9 @@ class Registry {
       else if (before) activity = Math.max(activity, before.activity);
       this.observed.set(s.id, { size: s.size, activity });
       return { ...s, lastActivityMs: activity, state: s.state || (!s.alive || now - activity >= config.endedMs ? 'ended' :
-        now - activity < config.workingMs ? 'working' : 'idle') };
-    }).sort((a, b) => b.lastActivityMs - a.lastActivityMs).filter(s => {
+        s.pendingInput && now - activity >= config.needsInputMs ? 'needs-input' :
+          now - activity < config.workingMs ? 'working' : 'idle') };
+    }).sort((a, b) => Number(b.state === 'needs-input') - Number(a.state === 'needs-input') || b.lastActivityMs - a.lastActivityMs).filter(s => {
       if (s.state === 'ended') return false;
       const key = `${s.provider}:${(s.projectPath || s.projectName).toLowerCase()}`;
       const count = counts.get(key) || 0; counts.set(key, count + 1);

@@ -14,7 +14,7 @@ module.exports = function fake(file) {
         const data = JSON.parse(fs.readFileSync(file, 'utf8'));
         if (!Array.isArray(data)) return cached;
         cached = data.filter(s => s && typeof s.id === 'string' && providers.has(s.provider) &&
-          typeof s.projectName === 'string' && ['working', 'idle', 'ended'].includes(s.state))
+          typeof s.projectName === 'string' && ['working', 'idle', 'ended', 'needs-input'].includes(s.state))
           .map(s => ({ id: s.id, provider: s.provider, projectName: s.projectName.slice(0, 100),
             projectPath: '', state: s.state, alive: s.state !== 'ended', lastActivityMs: now }));
         dirty = false; stamp = next;

@@ -7,6 +7,8 @@ const session=(id,provider,projectName,state='working')=>({id,provider,projectNa
 const a=session('a','claude','dancy'), b=session('b','codex','pos-nextgen'), g=session('g','grok','star-map');
 const story=[
   [a,b],
+  [{...a,state:'needs-input'},b],
+  [a,b],
   [a,{...b,state:'idle'}],
   [a,{...b,state:'idle'},g],
   [a,{...b,state:'idle'},{...g,state:'idle'},session('m','gemini','night-garden'),session('l','ollama','llama3.2')],

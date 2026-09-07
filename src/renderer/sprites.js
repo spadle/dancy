@@ -41,13 +41,14 @@ window.Pixels = (() => {
       rect(c,center-13,96,26,23,'#3b3b48'); rect(c,center-10,97,20,17,'#645463');
       rect(c,center-1,117,2,8,'#3b3540'); rect(c,center-10,124,21,2,'#3b3540');
       frame(c,center-20,62,40,28,'#333441');
-      rect(c,center-17,65,34,21,state==='working'?'#244e58':state==='ended'?'#2d313c':'#34414a');
+      rect(c,center-17,65,34,21,state==='needs-input'?(Math.floor(t*3)%2?'#88614d':'#493d44'):state==='working'?'#244e58':state==='ended'?'#2d313c':'#34414a');
       if(state==='working') {
         const bright=Math.floor(t*4)%2?'#95d5b5':'#80c6ad';
         text(c,'>',center-14,68,bright);
         for(let i=0;i<4;i++) rect(c,center-8,69+i*4,8+((i*7+Math.floor(t))%17),1,i%2?'#8bacbb':bright);
         rect(c,center+11,81,2,2,bright);
       } else if(state==='idle') { text(c,'...',center-5,75,'#8a9299'); }
+      else if(state==='needs-input') text(c,'!',center-1,72,'#ffd28a',2);
       rect(c,center-2,90,4,8,'#46414b'); rect(c,center-10,97,20,2,'#3b3540');
       // Mug sits next to the keyboard.
       rect(c,x+width-13,96,7,7,'#e3be93'); rect(c,x+width-7,98,3,3,'#e3be93'); rect(c,x+width-12,95,5,2,'#634c46');
@@ -56,8 +57,9 @@ window.Pixels = (() => {
       rect(c,x+3,105,width-6,4,'#d3a46e'); rect(c,x+3,109,width-6,13,'#875e48');
       rect(c,x+5,121,4,6,'#4f3d3c'); rect(c,x+width-9,121,4,6,'#4f3d3c');
       rect(c,center-13,102,26,3,'#c1b7a2'); for(let k=0;k<7;k++) rect(c,center-12+k*4,102,2,1,'#6c6570');
-      const labelWidth=Math.min(width-12,64); frame(c,center-labelWidth/2,111,labelWidth,10,'#e8d4af','#553e3c');
-      const label=name.length>14?name.slice(0,13)+'~':name;
+      const labelWidth=Math.min(width-6,64); frame(c,center-labelWidth/2,111,labelWidth,10,'#e8d4af','#553e3c');
+      const maxLetters=Math.min(14,Math.floor((labelWidth-4)/4));
+      const label=name.length>maxLetters?name.slice(0,maxLetters-1)+'~':name;
       text(c,label,Math.round(center-label.length*2+0.5),114,'#594445');
       rect(c,x+width-7,107,2,2,palettes[state] || (state==='working'?'#a4d799':'#a18877'));
     }
@@ -126,5 +128,12 @@ window.Pixels = (() => {
     if(mode==='arcade' && Math.floor(t)%7===0) bubble(c,11,-40,'!');
     c.restore();
   }
-  return { rect, text, frame, star, bubble, room, desk, character, palettes };
+  function picket(c,x,y,t) {
+    const bob=Math.floor(Math.sin(t*4)*2);
+    rect(c,x,y-11+bob,2,42,'#a8784d');
+    frame(c,x-8,y-25+bob,19,17,'#eed4a0','#715044');
+    rect(c,x-6,y-23+bob,15,1,'#fff0c7');
+    text(c,'!',x-2,y-21+bob,'#9e4d3e',2);
+  }
+  return { rect, text, frame, star, bubble, room, desk, character, picket, palettes };
 })();

@@ -75,13 +75,13 @@ function menu() {
   const check = (label, checked, click) => ({ label, type: 'checkbox', checked, click });
   const radio = (label, checked, click) => ({ label, type: 'radio', checked, click });
   return Menu.buildFromTemplate([
-    { label: 'Dancy ¡¤ Agent Office', enabled: false },
+    { label: 'Dancy - Agent Office', enabled: false },
     { label: win.isVisible() ? 'Hide office' : 'Show office', click: () => { win.isVisible() ? win.hide() : win.showInactive(); refreshMenu(); } },
     { type: 'separator' },
     { label: 'Providers', submenu: names.map(name => check(name[0].toUpperCase() + name.slice(1), settings.providers[name], () => {
       settings.providers[name] = !settings.providers[name]; saveSettings(); refreshMenu(); poll();
     })) },
-    { label: 'Scale', submenu: [1, 2, 3].map((value, i) => radio(['Small ¡¤ 2x', 'Medium ¡¤ 3x', 'Large ¡¤ 4x'][i], settings.scale === value, () => change('scale', value))) },
+    { label: 'Scale', submenu: [1, 2, 3].map((value, i) => radio(['Small - 1x', 'Medium - 2x', 'Large - 3x'][i], settings.scale === value, () => change('scale', value))) },
     { label: 'Opacity', submenu: [100, 85, 70].map(value => radio(`${value}%`, settings.opacity === value, () => change('opacity', value))) },
     check('Keyboard sounds', settings.sounds, () => change('sounds', !settings.sounds)),
     check('Always on top', settings.alwaysOnTop, () => change('alwaysOnTop', !settings.alwaysOnTop)),
@@ -91,6 +91,8 @@ function menu() {
   ]);
 }
 function refreshMenu() { if (tray) tray.setContextMenu(menu()); }
+// Main-process integration harness uses the same menu callbacks as the native tray.
+module.exports = { buildMenu: menu };
 function trayIcon() {
   const bytes = Buffer.alloc(32 * 32 * 4);
   function rect(x, y, w, h, color) { for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) {
@@ -144,7 +146,7 @@ else {
     win.webContents.on('console-message', (_event, level, message) => { if (DEBUG || level >= 2) console.log('[renderer]', message); });
     win.webContents.on('render-process-gone', (_event, detail) => console.error('[renderer-gone]', detail.reason));
     win.once('ready-to-show', () => { win.showInactive(); if (settings.alwaysOnTop) win.setAlwaysOnTop(true, 'screen-saver'); });
-    tray = new Tray(trayIcon()); tray.setToolTip('Dancy ¡¤ Agent Office');
+    tray = new Tray(trayIcon()); tray.setToolTip('Dancy - Agent Office');
     tray.on('click', () => { win.isVisible() ? win.hide() : win.showInactive(); refreshMenu(); }); refreshMenu();
     await win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
     await poll(); pollTimer = setInterval(poll, config.pollMs);
