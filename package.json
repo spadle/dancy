@@ -1,14 +1,17 @@
 {
   "name": "dancy",
-  "version": "0.1.0",
-  "description": "A tiny desktop buddy that lives on your screen and dances to whatever you're playing.",
+  "version": "0.2.0",
+  "description": "A compact transparent desktop office for your local AI agent sessions.",
   "main": "src/main.js",
   "author": "dancy-labs",
   "license": "MIT",
   "scripts": {
     "start": "electron .",
     "debug": "electron . --dancy-debug",
-    "dist": "electron-builder --win portable"
+    "dist": "electron-builder --win portable",
+    "test": "node --test scripts/test-providers.js scripts/test-attention.js",
+    "test:shell": "electron scripts/test-shell.js",
+    "demo": "node scripts/demo-office.js"
   },
   "devDependencies": {
     "electron": "^33.0.0",
@@ -20,8 +23,7 @@
     "files": [
       "src/**/*",
       "package.json",
-      "!src/**/*.md",
-      "!src/renderer/assets/photo/*/source-alpha.png"
+      "!src/**/*.md"
     ],
     "win": {
       "target": "portable"
@@ -29,6 +31,7 @@
     "compression": "maximum",
     "electronLanguages": [
       "en-US"
-    ]
+    ],
+    "artifactName": "Dancy-portable.${ext}"
   }
 }

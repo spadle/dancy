@@ -1,146 +1,86 @@
-# Dancy
+﻿# Dancy — Agent Office
 
-A tiny desktop buddy — about the size of a fingernail — that lives on your screen
-with no window frame, listens to whatever your computer is playing (or your mic),
-and dances to it.
+A tiny, transparent desktop office for the AI agents running on your machine. Each session gets an original pixel character, a desk and a project nameplate. Furniture sits directly on your desktop; there is no background panel or floor.
 
-![what it does](docs/preview.png)
+## Using Dancy
 
-## What it does
+Run `release/Dancy-portable.exe` on Windows. Dancy appears near the bottom-right of your primary display. Drag any desk, character, couch or arcade cabinet to move the entire group. Empty space passes clicks through to the desktop. Right-click a visible object or use the tray icon for settings.
 
-- **Ten characters** to pick from in the menu: Dancy and Kiwi (blobs), Momo
-  and Dex (chibi humans), Bolt (robot), Mochi (cat), two Ghibli-inspired
-  spirits — Moku (a leaf-hatted forest spirit) and Susu (a fluffy soot sprite) —
-  plus grown-up women Yuna and Ara. Heads tilt and upper bodies bend
-  independently of the body, so characters move in parts instead of like a
-  sticker. All share the same dance and behavior engine; the tray icon follows
-  your pick.
-- **Basketball!** Summon a hoop from the Stuff menu — it comes with two balls.
-  Dancy shoots hoops on its own (grabs a ball, dribbles over, jumps, shoots —
-  makes are random), and you can play too: drag Dancy over a ball to pick it
-  up, then fling Dancy at the hoop. Get the angle right and the ball drops
-  through the net, the backboard flashes **GOAL!**, and a fanfare plays.
-- **A big pool of random actions, picked to fit the moment**: reading on the
-  park bench, chasing a stray cat that trots across your screen, sitting on
-  the ground watching the sky, turning its back to you (with a sneaky glance
-  over the shoulder), lying down for a roll-around, scrolling a tiny phone,
-  morning jumping jacks, humming, dusting itself off, wiping its brow after a
-  dance, and admiring the plant once it blooms. Morning favors exercise;
-  late night favors lying down and dozing.
-- **Made to grab your attention.** Dancy watches your cursor and its eyes follow
-  it around the screen — and sometimes it gets up and physically follows the
-  mouse, trotting after it. Click it for a surprised/giggly/wavy reaction, rub
-  it back and forth to pet it (hearts!), double-click for a celebration, and
-  fling it with a fast drag-release — it tumbles across the screen flailing,
-  bounces, and stands up dizzy. While you hold it, it dangles from your cursor
-  and swings with your hand. Come back after being away and it waves hello;
-  leave it bored and it knocks on the inside of your screen. The beach ball can
-  be flung the same way.
-- **Knows the edges of your screen.** Sometimes it climbs the side of the
-  screen paw-over-paw, hangs at the top, then drops off flailing. Or it walks
-  off the edge to hide, waits, peeks back out, and pops back in (peekaboo).
-  With a boombox around it hops on top and sits with its legs swinging.
-- **Listens to system audio** (Windows WASAPI loopback — no cables, no stereo mix
-  needed) or the **microphone**, switchable from the menu.
-- **Finds the beat.** When music starts, Dancy first bounces reactively to the raw
-  sound energy ("feeling it out"), and after a few seconds of repetitive beats the
-  tempo tracker locks phase and every move lands **on** the beat.
-- **Matches the genre.** A rough classifier (tempo, bass/treble balance, beat
-  regularity) picks a dance that fits: EDM → rave, hip-hop → groove, rock →
-  headbang, classical → sway, funk → shuffle, pop → bounce. You can also pin any
-  style manually (including Robot).
-- **Reacts to talking.** Speech (voice-band energy, syllabic rhythm, no beat) makes
-  Dancy listen: head tilts, nods, and the occasional "?" bubble.
-- **Lives on your screen.** Frameless, transparent, always-on-top, click-through
-  everywhere except the character itself. Drag it anywhere with the left mouse
-  button. When nothing is happening it blinks, looks around, stretches, wanders
-  along the screen, and eventually falls asleep (Zzz).
-- **Owns stuff.** Enable things under **Stuff** in the menu and Dancy walks
-  offscreen and carries them back in. Every object is its own tiny frameless
-  window you can grab and move anywhere, and Dancy walks over to whatever it
-  needs before using it:
-  - **Plant pot** — grows very slowly (hours) while the app runs, faster when
-    it's quiet and Dancy is idle. Dancy wanders over, pulls out a watering can,
-    and waters it (watering and lamplight speed up growth). Five stages from
-    sprout to bloom; right-click the pot for "water it" and a growth report.
-  - **Light stand** — placed beside the plant so it can shine on it. If you
-    drag the pot somewhere else, Dancy notices and pushes the lamp over to the
-    plant's new spot. Auto-on in the evening, off in the morning, or toggle it
-    from its right-click menu.
-  - **Beach ball** — Dancy plays with it: walks up, winds up, and kicks it
-    across the screen with real bounce-and-roll physics.
-  - **Boombox** — plays an actual synthesized groove through your speakers,
-    which Dancy then hears via the loopback and dances to. Right-click for
-    play/stop; Dancy sometimes presses play itself when bored.
-  - **Cookie jar** — Dancy lifts the lid, takes a cookie, and munches it with
-    crumbs everywhere. Cookies respawn.
-- **Solo moments.** When it's quiet, the character also reads a book, juggles,
-  blinks, stretches, wanders, and eventually falls asleep (Zzz).
-- **Right-click the character** (or the tray icon) for the menu: character,
-  audio source, dance style, stuff, size (Tiny / Nail / Small / Big), wander
-  on/off, always-on-top, start at login, hide, quit. Double-click for a little
-  celebration.
+The default strip is only 82 pixels tall. Small / Medium / Large use crisp 1x / 2x / 3x pixels. Six desks fit in a 508-pixel-wide strip at Small. Window changes keep the bottom edge fixed, and larger scales compress to fit the display. New desks wait briefly for departing desks to clear.
 
-## Run it
+The menu offers provider toggles, scale, opacity (100/85/70%), optional keyboard sounds (off by default), always on top, start at login, show/hide, rescue to the cursor's display and Quit. Settings live in Electron's user-data `settings.json`; environment overrides are never saved. Leave the portable executable in a stable location when enabling start at login.
 
-```bash
-npm install
+## The characters
+
+- Claude: an orange crab with clacking claws and sleepy bubbles.
+- Codex: an off-white cube robot with a teal eye bar and a spinning head.
+- Gemini: a floating blue-purple star spirit that twinkles.
+- Grok: a dark cosmic critter with an antenna and little rocket hops.
+- Ollama: a fluffy llama that chews between tasks.
+
+All artwork is procedural and original. Multiple instances get scarf colors and small numbers. Duplicate project names have short suffixes; long names are shortened to fit their nameplates.
+
+## Session behavior
+
+Recent file activity means working: the character types at a glowing monitor, with occasional stretches or a sip. After about 20 seconds without activity it becomes idle; after another 10 seconds it walks to the couch or arcade. New activity sends it hurrying back. Sessions stale for 30 minutes depart with a stretch and wave, then their desks sink away.
+
+A clear pending question or approval signal that remains unanswered for five seconds enters **needs-input**. The character stands beside its desk holding a bobbing wooden **!** picket sign; the monitor pulses and the project name remains visible. New file activity clears the sign immediately. Ended sessions always leave normally. This attention state takes priority when selecting up to six sessions, with at most two recent sessions per provider/project.
+
+## Local detection and privacy
+
+Dancy polls approximately every three seconds. It never starts an LLM CLI, reads credentials, captures audio, or sends session data to a remote service. The renderer cannot access Node or the network.
+
+| Provider | Signal | Limits |
+| --- | --- | --- |
+| Claude Code | Recent `~/.claude/projects/*/*.jsonl`; cached cwd metadata and file size/mtime | Temporary internal projects are filtered. Unmatched tool uses in a bounded tail can signal input/approval after five quiet seconds. A slow tool can resemble an approval wait. Plain completed answers stay idle. |
+| Codex CLI | Today's and yesterday's `~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl`; cached `payload.cwd` | Explicit user-input calls and approval-request events can signal attention. Ordinary exec calls never do. Approval-bypassing sessions may never emit a supported request. |
+| Gemini CLI | Recent `tmp/*/chats/session-*.json` or session JSONL files; `.project_root` when available | Best effort; opaque hashes use a generic project label. History mappings alone never imply a live agent. No inferred needs-input state. |
+| Grok CLI | `~/.grok/active_sessions.json`, checked for staleness and PID liveness when present | Unknown/malformed entries are ignored. No inferred needs-input state. |
+| Ollama | Local `127.0.0.1:11434/api/ps`, every ten seconds with a 500 ms timeout | One desk for the first loaded model. Loaded means working here; it does not prove active token generation. No inferred needs-input state. |
+
+Metadata is cached; unchanged files use stats only. Claude and Codex read at most the final 16 KiB on a change to look for explicit pending tools or requests. No transcript text is displayed or persisted. Debug mode logs provider, project name and state, so treat debug logs and screenshots as private. A stale process without a usable PID is inferred from file activity and can remain visible until the 30-minute timeout. Detectors fail silently when a provider is missing or unavailable.
+
+## Development
+
+Requires Node.js, npm and Windows for the portable build.
+
+```powershell
+npm ci
 npm start
+npm run debug
+npm test
+npm run test:shell
 ```
 
-Debug mode (logs BPM / mode / genre to the console):
+The shell test launches its own isolated Electron instance and stores all fixtures and settings under `.verification/`. It checks geometry, alpha hit testing, renderer isolation, menu callbacks and settings privacy. It never enables start at login.
 
-```bash
+For a looping demonstration, run this in one terminal:
+
+```powershell
+npm run demo
+```
+
+Then in another terminal:
+
+```powershell
+$env:DANCY_FAKE_SESSIONS = Join-Path (Get-Location) '.verification/demo-sessions.json'
+$env:DANCY_SHOT_PATH = Join-Path (Get-Location) '.verification/office.png'
 npm run debug
 ```
 
-## Build a standalone portable .exe
+The demo changes every eight seconds: working, a picket-sign request, recovery, lounge breaks, new providers, duplicate projects and departures. Fake mode replaces all real detectors. Its JSON is an array of `{ "id": "a", "provider": "claude", "projectName": "example", "state": "working" }`; states are `working`, `idle`, `needs-input`, `ended`. The watcher retains the last valid snapshot during partial writes and also polls as a fallback. Remove the two environment variables or use a fresh terminal to restore real detection. `DANCY_SHOT_PATH` captures the office every three seconds, with or without debug mode.
 
-```bash
+```powershell
+node scripts/debug-sessions.js --dancy-debug
+node scripts/verify-real-sessions.js --dancy-debug
 npm run dist
+Copy-Item dist/Dancy-portable.exe release/Dancy-portable.exe
 ```
 
-The portable executable lands in `dist/`.
+The read-only verification script checks the current worktree's Codex metadata and the reference Claude project, then replays timestamps to test thresholds without altering their files. Packaging uses electron-builder's Windows portable target, maximum compression and en-US resources. Product and executable names remain Dancy.
 
-## How the beat tracking works
+## Roadmap and known limits
 
-1. An `AnalyserNode` produces a spectrum every frame; the positive **spectral
-   flux** (bass-weighted) forms an onset-strength envelope.
-2. Every 0.5 s the envelope (resampled to a uniform 100 Hz grid, detrended) is
-   **autocorrelated** over lags for 60–180 BPM, with harmonic support at the
-   double period and a mild log-normal prior around 120 BPM.
-3. The best beat **phase** is found with a comb search over one period, then
-   nudged PLL-style on later updates so the visual beat never jumps.
-4. Confidence comes from autocorrelation peakiness plus BPM stability over time;
-   below the lock threshold the character stays in reactive mode, and after a
-   dropout it coasts on the old tempo for a few seconds before giving up.
+Shipped: compact transparent stickers; five provider detectors; six bounded desks; original animated characters; lounge/arcade lifecycle; best-effort input signs; settings, tray, demo harness and portable Windows build.
 
-Verify the estimator offline against a generated reference track:
-
-```bash
-node scripts/make-test-beat.js beat.wav 120   # kick/snare/hat pattern at 120 BPM
-node scripts/test-tempo.js beat.wav           # -> estimated BPM: 120.0
-```
-
-## Project layout
-
-```
-src/
-├── main.js               # window, tray, menus, drag, wander, loopback handler
-├── preload.js            # contextBridge IPC allowlist
-└── renderer/
-    ├── index.html
-    ├── audio-engine.js   # capture, onset envelope, tempo/phase lock, speech, genre
-    ├── character.js      # procedural character: poses, dances, particles, drawing
-    └── app.js            # glue: modes -> behaviors, pointer interaction, tray icon
-scripts/
-├── make-test-beat.js     # reference WAV generator
-└── test-tempo.js         # offline tempo estimator check
-```
-
-## Roadmap (later versions)
-
-- More characters / skins
-- Playlist-aware genre hints, better classifier
-- macOS / Linux system-audio capture
-- Multiple buddies dancing in sync
+Future work: richer provider-specific lifecycle events, stronger distinction between approvals and long-running Claude tools, better Gemini hash-to-project mapping, and native accessibility beyond the tray menu. The canvas is visual; it does not expose each individual character as a screen-reader control. Cross-platform packaging and session-control actions are not implemented. Dancy observes sessions; it never answers questions or approves tools for you.
