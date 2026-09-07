@@ -6,3 +6,8 @@ dist/
 probe/
 scripts/__pycache__/
 shot-*-live.png
+BRIEF_AGENT_OFFICE.md
+PROGRESS.md
+M*.done
+M5-EXEC-DONE
+.verification/
